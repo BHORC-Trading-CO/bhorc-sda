@@ -5,7 +5,7 @@ import AppSettingsInterface, { AppSettingsPatch, AppSettingsView } from "../../.
 // arrival order and answered with the full state; replies are delivered in order, later.
 
 const g = globalThis as any;
-const ALL_OFF: AppSettingsInterface = { closeToTray: false, launchAtLogin: false, startMinimized: false };
+const ALL_OFF: AppSettingsInterface = { closeToTray: false, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false };
 
 function setup() {
     let onGet: ((event: unknown, view: AppSettingsView) => void) | null = null;
@@ -47,8 +47,8 @@ it("enable A, enable B, reply A arrives, enable C -> all three on in the end", (
     deliverNext(); // reply to A: launch on, close-to-tray not yet
     store.set("startMinimized", true); // C
     while (pending()) deliverNext();
-    expect(store.settings).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: true });
-    expect(mainState()).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: true });
+    expect(store.settings).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: true, autoAcceptGifts: false });
+    expect(mainState()).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: true, autoAcceptGifts: false });
     // Every save carries only its own switch, never a stale copy of the others.
     expect(sent).toEqual([
         { key: "launchAtLogin", value: true },

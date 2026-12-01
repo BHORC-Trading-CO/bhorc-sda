@@ -4,7 +4,7 @@ import { DEFAULT_APP_SETTINGS, parseAppSettingsPatch, sanitizeAppSettings } from
 
 // Settings of SDA-35/36 in config.json: additive key, existing installs read as everything off.
 
-const ALL_OFF = { closeToTray: false, launchAtLogin: false, startMinimized: false };
+const ALL_OFF = { closeToTray: false, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false };
 
 describe("stored value", () => {
     it("defaults are all off", () => {
@@ -18,12 +18,12 @@ describe("stored value", () => {
     it("partial object: present true values kept, the rest off; only a real true counts", () => {
         expect(sanitizeAppSettings({ closeToTray: true })).toEqual({ ...ALL_OFF, closeToTray: true });
         expect(sanitizeAppSettings({ closeToTray: "true", launchAtLogin: 1, startMinimized: true, extra: true }))
-            .toEqual({ ...ALL_OFF, startMinimized: true });
+            .toEqual({ ...ALL_OFF, startMinimized: true, autoAcceptGifts: false });
     });
 });
 
 describe("one switch from the page ({ key, value })", () => {
-    it.each(["closeToTray", "launchAtLogin", "startMinimized"])("%s with a boolean -> accepted", (key) => {
+    it.each(["closeToTray", "launchAtLogin", "startMinimized", "autoAcceptGifts"])("%s with a boolean -> accepted", (key) => {
         expect(parseAppSettingsPatch({ key, value: true })).toEqual({ key, value: true });
         expect(parseAppSettingsPatch({ key, value: false })).toEqual({ key, value: false });
     });
@@ -36,7 +36,7 @@ describe("one switch from the page ({ key, value })", () => {
         null,
         "closeToTray",
         [true],
-        { closeToTray: true, launchAtLogin: false, startMinimized: false },
+        { closeToTray: true, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false },
         { key: "language", value: true },
         { key: "toString", value: true },
         { key: "closeToTray", value: "true" },
@@ -60,14 +60,14 @@ describe("AppSettingsStorage", () => {
     it("round trip, under its own key, without touching other keys", () => {
         const store = createStore();
         store.set("language", "ru");
-        AppSettingsStorage.Save({ closeToTray: true, launchAtLogin: true, startMinimized: false });
-        expect(AppSettingsStorage.Get()).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: false });
-        expect(store.get(APP_SETTINGS_KEY)).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: false });
+        AppSettingsStorage.Save({ closeToTray: true, launchAtLogin: true, startMinimized: false, autoAcceptGifts: false });
+        expect(AppSettingsStorage.Get()).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: false, autoAcceptGifts: false });
+        expect(store.get(APP_SETTINGS_KEY)).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: false, autoAcceptGifts: false });
         expect(store.get("language")).toBe("ru");
     });
 
-    it("saves only the three known booleans", () => {
+    it("saves only the known booleans", () => {
         AppSettingsStorage.Save({ closeToTray: true, launchAtLogin: false, startMinimized: false, extra: "x" } as any);
-        expect(createStore().get(APP_SETTINGS_KEY)).toEqual({ closeToTray: true, launchAtLogin: false, startMinimized: false });
+        expect(createStore().get(APP_SETTINGS_KEY)).toEqual({ closeToTray: true, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false });
     });
 });

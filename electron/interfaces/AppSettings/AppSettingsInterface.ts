@@ -1,6 +1,7 @@
 /**
- * Application settings from the Settings page (SDA-35, SDA-36), config.json key "appSettings".
- * Installs without the key read as all false: closing the window quits as before, no login item.
+ * Application settings from the Settings page (SDA-35, SDA-36, SDA-67), config.json key "appSettings".
+ * Installs without the key read as all false: closing the window quits as before, no login item,
+ * trade offers are left alone.
  */
 export default interface AppSettingsInterface {
     /** Closing the main window hides it to the tray instead of quitting. */
@@ -9,6 +10,8 @@ export default interface AppSettingsInterface {
     launchAtLogin: boolean;
     /** With launchAtLogin: start without showing the main window; it opens from the tray. */
     startMinimized: boolean;
+    /** Accept incoming trade offers in which this side gives no items (gifts), for every active account. */
+    autoAcceptGifts: boolean;
 }
 
 /** One switch flipped on the Settings page; main merges it into the stored settings. */

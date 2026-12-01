@@ -2,7 +2,7 @@ import { makeAutoObservable } from "mobx";
 import { Store } from "./store";
 import AppSettingsInterface, { AppSettingsView, LoginItemSupport } from "../../electron/interfaces/AppSettings/AppSettingsInterface";
 
-// Store of the Settings page (SDA-35, SDA-36): tray and launch at login. A flipped switch is sent
+// Store of the Settings page (SDA-35, SDA-36, SDA-67): tray, launch at login, gift trade offers. A flipped switch is sent
 // alone ({ key, value }); main merges it into the stored settings in arrival order and replies
 // with the full state, which replaces ours. A late reply can show an older state for a moment,
 // but it cannot make a later save carry that old value: no save sends more than its own key.
@@ -18,7 +18,7 @@ class AppSettingsStore {
     constructor(root: Store) {
         this.root = root;
         this.isLoaded = false;
-        this.settings = { closeToTray: false, launchAtLogin: false, startMinimized: false };
+        this.settings = { closeToTray: false, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false };
         this.loginItem = "supported";
         this.trayUnavailable = false;
         this.error = null;

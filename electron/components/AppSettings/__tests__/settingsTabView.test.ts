@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import SettingsTab from "../../../../src/pages/Main/tabs/SettingsTab/SettingsTab";
 
 const g = globalThis as any;
-const ALL_OFF = { closeToTray: false, launchAtLogin: false, startMinimized: false };
+const ALL_OFF = { closeToTray: false, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false };
 
 function render(platform: NodeJS.Platform, state: Record<string, any>) {
     g.window = { Main: { platform } };
@@ -29,7 +29,7 @@ function switchOf(html: string, id: string): string {
 afterEach(() => { delete g.window; });
 
 it("Windows: tray wording, every switch reflects the stored value", () => {
-    const html = render("win32", { settings: { closeToTray: true, launchAtLogin: true, startMinimized: false } });
+    const html = render("win32", { settings: { closeToTray: true, launchAtLogin: true, startMinimized: false, autoAcceptGifts: false } });
     expect(html).toContain("settings.background.closeToTray.label<");
     expect(html).toContain("settings.background.startMinimized.label<");
     expect(html).not.toContain("labelMac");
@@ -48,7 +48,7 @@ it("macOS: menu bar wording", () => {
 });
 
 it("start minimized depends on launch at login", () => {
-    const html = render("win32", { settings: { ...ALL_OFF, startMinimized: true } });
+    const html = render("win32", { settings: { ...ALL_OFF, startMinimized: true, autoAcceptGifts: false } });
     expect(switchOf(html, "settings-start-minimized")).toContain('disabled=""');
 });
 
@@ -72,4 +72,12 @@ it("nothing but the header until main has answered", () => {
     const html = render("win32", { isLoaded: false });
     expect(html).toContain("settings.title");
     expect(html).not.toContain("settings-close-to-tray");
+});
+
+it("gift trade offers: its own card, the switch reflects the stored value", () => {
+    expect(switchOf(render("win32", {}), "settings-auto-accept-gifts")).toContain('aria-checked="false"');
+    const html = render("win32", { settings: { ...ALL_OFF, autoAcceptGifts: true } });
+    expect(html).toContain("settings.tradeOffers.title");
+    expect(switchOf(html, "settings-auto-accept-gifts")).toContain('aria-checked="true"');
+    expect(switchOf(html, "settings-auto-accept-gifts")).toContain('aria-describedby="settings-auto-accept-gifts-hint"');
 });

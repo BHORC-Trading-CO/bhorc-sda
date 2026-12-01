@@ -190,14 +190,14 @@ export class BackgroundMode {
      * what the system does (compared with what the page shows); if the system refuses, nothing
      * is saved and the page gets the reason. Where the login item is unsupported (Linux,
      * development run, translocated macOS app, Squirrel maintenance launch) the startup switches
-     * are ignored.
+     * are ignored. Other switches (close to tray, gift trade offers) are only stored.
      */
     update(incoming: unknown): AppSettingsUpdate {
         const patch = parseAppSettingsPatch(incoming);
         if (!patch) return { ok: false, message: t("errors.appSettings.invalid") };
         const stored = this.getSettings();
         const next: AppSettingsInterface = { ...stored, [patch.key]: patch.value };
-        if (patch.key !== "closeToTray") {
+        if (patch.key === "launchAtLogin" || patch.key === "startMinimized") {
             if (this.loginItemSupport() !== "supported" || this.maintenance) return { ok: true };
             const shownOn = this.view().settings.launchAtLogin;
             const willBeOn = patch.key === "launchAtLogin" ? patch.value : shownOn;

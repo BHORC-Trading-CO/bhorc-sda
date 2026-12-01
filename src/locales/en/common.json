@@ -636,7 +636,7 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "How SDA keeps running in the background and starts with the computer. Changes are saved right away.",
+    "subtitle": "How SDA keeps running in the background, starts with the computer and handles trade offers. Changes are saved right away.",
     "background": {
       "title": "Background and startup",
       "closeToTray": {
@@ -658,6 +658,13 @@
         "labelMac": "Start minimized to the menu bar",
         "hint": "At startup the window stays hidden; open it from the tray icon.",
         "hintMac": "At startup the window stays hidden; open it from the menu bar icon or the Dock."
+      }
+    },
+    "tradeOffers": {
+      "title": "Trade offers",
+      "autoAcceptGifts": {
+        "label": "Accept gift trade offers",
+        "hint": "SDA accepts incoming trade offers in which your account gives nothing. Every account except archived ones is checked once every few minutes. Offers where you give something are left untouched."
       }
     }
   },

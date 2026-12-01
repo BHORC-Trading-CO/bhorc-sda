@@ -9,7 +9,7 @@ import { setMainLanguage } from "../../../i18n";
 // IPC of the Settings page (SDA-35, SDA-36): get / save with the reply on APP_SETTINGS_GET and the
 // refusal on APP_SETTINGS_ERROR; registered only through the trusted-sender wrapper.
 
-const ALL_OFF = { closeToTray: false, launchAtLogin: false, startMinimized: false };
+const ALL_OFF = { closeToTray: false, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false };
 const entry = "http://localhost:3000/main_window";
 const makeEvent = () => ({ reply: jest.fn(), senderFrame: { url: entry } } as any);
 const replies = (event: any, channel: string) => event.reply.mock.calls.filter((call: any[]) => call[0] === channel).map((call: any[]) => call[1]);
