@@ -6,6 +6,7 @@ import SteamAccountsTableStore from './SteamAccountsTableStore/SteamAccountsTabl
 import GroupsStore from './GroupsStore';
 import BrowserSettingsStore from './BrowserSettingsStore';
 import AppSettingsStore from './AppSettingsStore';
+import GiftOffersStore from './GiftOffersStore';
 import i18n from '../i18n/i18n';
 
 export class Store {
@@ -16,6 +17,7 @@ export class Store {
     tabs: TabsStore;
     browserSettings: BrowserSettingsStore;
     appSettings: AppSettingsStore;
+    giftOffers: GiftOffersStore;
 
     constructor() {
         this.steamAccountsTable = new SteamAccountsTableStore(this);
@@ -25,6 +27,7 @@ export class Store {
         this.tabs = new TabsStore(this);
         this.browserSettings = new BrowserSettingsStore(this);
         this.appSettings = new AppSettingsStore(this);
+        this.giftOffers = new GiftOffersStore(this);
         makeAutoObservable(this);
 
         //ЭТА ФУНКЦИЯ ПОКА ЧТО ЗАЛОЧЕНА

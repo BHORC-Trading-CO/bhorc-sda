@@ -2,7 +2,7 @@ import { makeAutoObservable } from "mobx";
 import { Store } from "./store";
 import AppSettingsInterface, { AppSettingsView, LoginItemSupport } from "../../electron/interfaces/AppSettings/AppSettingsInterface";
 
-// Store of the Settings page (SDA-35, SDA-36, SDA-67): tray, launch at login, gift trade offers. A flipped switch is sent
+// Store of the Settings page (SDA-35, SDA-36, SDA-48): tray, launch at login, gift trade offers. A flipped switch is sent
 // alone ({ key, value }); main merges it into the stored settings in arrival order and replies
 // with the full state, which replaces ours. A late reply can show an older state for a moment,
 // but it cannot make a later save carry that old value: no save sends more than its own key.

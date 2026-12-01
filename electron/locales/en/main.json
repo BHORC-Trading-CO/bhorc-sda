@@ -111,6 +111,11 @@
       "missingCredentials": "Account login or password is missing",
       "invalidFamilyViewPin": "Invalid familyViewPin"
     },
+    "giftOffers": {
+      "invalid": "Gift offer settings were not saved: unexpected values.",
+      "allowedSenders": "The sender list was not saved: every line must be a SteamID64 (17 digits), no more than 500.",
+      "intervalMinutes": "The interval was not saved: a whole number of minutes from 1 to 60."
+    },
     "appSettings": {
       "invalid": "Settings were not saved: unexpected values.",
       "loginItem": "Could not change system startup: {{error}}"

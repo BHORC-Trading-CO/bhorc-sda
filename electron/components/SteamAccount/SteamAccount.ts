@@ -11,7 +11,7 @@ import Session from "../../interfaces/SteamAccount/SessionInterface";
 import { getAccountData, getChangableSecondaries, AccountData } from './Processes/loadSteamAccountData';
 import type { MobileConfirmation, MobileConfirmationRef, MobileConfirmationResult } from "../../interfaces/SteamAccount/MobileConfirmationInterface";
 import { fetchConfirmations, respondToConfirmations } from "./Functions/mobileConfirmations";
-import { acceptGiftOffers, GiftOfferResult } from "./Functions/giftOffers";
+import { acceptGiftOffers, ACCEPT_ANY_GIFT, GiftOfferResult, GiftPolicy } from "./Functions/giftOffers";
 import ProxyInterface from "../../interfaces/Proxy/ProxyInterface";
 import buildProxyUrl from "../Proxy/proxyUrl";
 import ProxyUnavailableError from "../Proxy/ProxyUnavailableError";
@@ -708,11 +708,11 @@ class SteamAccount {
         });
     }
     /**
-     * Фоновое принятие подарочных обменов (SDA-67): входящие предложения, где мы ничего не отдаём.
+     * Фоновое принятие подарочных обменов (SDA-48): входящие предложения, где мы ничего не отдаём.
      * null — аккаунт сейчас в Steam не ходит (архив, нет прокси, вход идёт или не удался): фоновая
      * проверка входа не ждёт и сама его не запускает.
      */
-    acceptGiftOffers(): Promise<GiftOfferResult[] | null> {
+    acceptGiftOffers(policy: GiftPolicy = ACCEPT_ANY_GIFT): Promise<GiftOfferResult[] | null> {
         return new Promise((resolve, reject) => {
             if (this.params.deleted || this.proxyState === "missing") return resolve(null);
             if ((this.login && !this.login.settled) || this.sessionError !== null || !this.community.steamID) return resolve(null);
@@ -721,7 +721,7 @@ class SteamAccount {
                 this.proxyUrl();
                 // Сменился прокси или аккаунт ушёл в архив: остальное этим клиентом не идёт
                 if (this.community !== community || this.operations !== operations || this.params.deleted) throw new StaleOperationError();
-            }).then(resolve, reject);
+            }, policy).then(resolve, reject);
         });
     }
     editParams(newParams: { [K in keyof SteamAccountInterface]?: SteamAccountInterface[K] }) {

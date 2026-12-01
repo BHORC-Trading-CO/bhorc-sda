@@ -1,6 +1,6 @@
 import AppSettingsInterface, { AppSettingsPatch } from "../../interfaces/AppSettings/AppSettingsInterface";
 
-// Settings page (SDA-35 tray, SDA-36 launch at login, SDA-67 gift trade offers). Everything defaults to off, so an
+// Settings page (SDA-35 tray, SDA-36 launch at login, SDA-48 gift trade offers). Everything defaults to off, so an
 // existing install keeps its behaviour until the user turns something on.
 
 export const DEFAULT_APP_SETTINGS: AppSettingsInterface = {

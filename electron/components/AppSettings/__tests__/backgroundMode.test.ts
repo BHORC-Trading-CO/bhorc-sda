@@ -391,7 +391,7 @@ describe("saving from the Settings page (one switch per save)", () => {
             expect(mockApp.setLoginItemSettings).not.toHaveBeenCalled();
             expect(AppSettingsStorage.Get()).toEqual({ ...ALL_OFF, closeToTray: true });
             expect(mode.view()).toEqual({ settings: { ...ALL_OFF, closeToTray: true }, loginItem: support, trayUnavailable: false });
-            // SDA-67: not a startup switch, so it is stored wherever SDA runs
+            // SDA-48: not a startup switch, so it is stored wherever SDA runs
             expect(mode.update(patch("autoAcceptGifts", true))).toEqual({ ok: true });
             expect(AppSettingsStorage.Get()).toEqual({ ...ALL_OFF, closeToTray: true, autoAcceptGifts: true });
         });

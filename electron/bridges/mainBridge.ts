@@ -23,6 +23,8 @@ import WindowsChannels from '../interfaces/IpcChannels/WindowsChannels';
 import BrowserChannels from '../interfaces/IpcChannels/BrowserChannels';
 import BrowserSettingsInterface, { BrowserSettingsError, BrowserSettingsView } from '../interfaces/Browser/BrowserSettingsInterface';
 import AppSettingsChannels from '../interfaces/IpcChannels/AppSettingsChannels';
+import GiftOffersChannels from '../interfaces/IpcChannels/GiftOffersChannels';
+import { GiftOffersError, GiftOffersPatch, GiftOffersView } from '../interfaces/GiftOffers/GiftOffersInterface';
 import { AppSettingsError, AppSettingsPatch, AppSettingsView } from '../interfaces/AppSettings/AppSettingsInterface';
 import { exposeLanguageApi } from './languageBridge';
 import ImageChannels from '../interfaces/IpcChannels/ImageChannels';
@@ -343,6 +345,26 @@ const guardConnection = {
   }
 }
 
+/** Подарочные обмены (SDA-48): фильтры, охват, интервал и журнал принятых подарков */
+const giftOffers = {
+  /** Получить настройки и журнал (запрос) */
+  get: () => {
+    ipcRenderer.send(GiftOffersChannels.GIFT_OFFERS_GET);
+  },
+  /** Получить настройки и журнал (слушатель); приходит после save и после каждого принятого подарка */
+  onGet: (listener: (event: IpcRendererEvent, view: GiftOffersView) => void) => {
+    ipcRenderer.on(GiftOffersChannels.GIFT_OFFERS_GET, listener);
+  },
+  /** Сохранить изменённые поля; main проверяет их и сливает с сохранёнными */
+  save: (patch: GiftOffersPatch) => {
+    ipcRenderer.send(GiftOffersChannels.GIFT_OFFERS_SAVE, patch);
+  },
+  /** Отказ сохранения: текст уже переведён */
+  onError: (listener: (event: IpcRendererEvent, error: GiftOffersError) => void) => {
+    ipcRenderer.on(GiftOffersChannels.GIFT_OFFERS_ERROR, listener);
+  }
+}
+
 /** Методы для работы с беком приложения */
 const mainApi = {
   /** Методы для главного окна */
@@ -357,6 +379,8 @@ const mainApi = {
   browser,
   /** Методы для настроек приложения: трей и автозапуск */
   appSettings,
+  /** Методы для подарочных обменов */
+  giftOffers,
   /**Методы для подключения гуарда */
   guardConnection,
   /** Платформа для рамки окна: отступ полосы TitleBar под системные кнопки */
