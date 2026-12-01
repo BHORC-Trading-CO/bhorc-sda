@@ -34,3 +34,127 @@
 .settings-row--disabled:hover {
   background: transparent;
 }
+
+/* Gift trade offers (SDA-48): fields under the switches, then the log of accepted gifts. */
+.gift-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 12px;
+}
+.gift-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.gift-field--block {
+  flex-direction: column;
+  gap: 8px;
+}
+.gift-field__label {
+  flex: 0 0 200px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 34px;
+  color: var(--sda-text);
+}
+.gift-field--block .gift-field__label {
+  flex: none;
+  line-height: 20px;
+}
+.gift-field__control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.gift-field__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.gift-field__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--sda-text-muted);
+}
+.gift-select {
+  flex: 0 1 280px;
+  font-family: inherit;
+  font-size: 13px;
+}
+.gift-number {
+  flex: 0 0 72px;
+  width: 72px;
+}
+.gift-textarea {
+  width: 100%;
+  height: auto;
+  min-height: 86px;
+  padding: 8px 12px;
+  line-height: 18px;
+  resize: vertical;
+}
+.gift-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gift-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--sda-text);
+  cursor: pointer;
+}
+.gift-group input {
+  accent-color: var(--sda-accent);
+}
+.gift-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sda-border);
+}
+.gift-log__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sda-text);
+}
+.gift-log__list {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.gift-log__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 4px 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--sda-text-muted);
+}
+.gift-log__account {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sda-text);
+}
+.gift-log__time,
+.gift-log__from {
+  font-family: var(--sda-font-mono);
+  font-variant-numeric: tabular-nums;
+}

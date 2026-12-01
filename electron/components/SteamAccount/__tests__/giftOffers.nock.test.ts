@@ -5,10 +5,10 @@ jest.mock('../../newStorage/SteamAccountStorage', () => ({ __esModule: true, def
 
 import nock from 'nock';
 import SteamAccount from '../SteamAccount';
-import { GIFT_OFFER_TIMING, parseGiftOffers } from '../Functions/giftOffers';
+import { forgetHeldGiftOffers, GIFT_OFFER_TIMING, parseGiftOffers } from '../Functions/giftOffers';
 import { STEAM_MOBILE_USER_AGENT } from '../Functions/steamUserAgent';
 
-// Подарочные обмены (SDA-67): принимается только то, где с нашей стороны предметов нет.
+// Подарочные обмены (SDA-48): принимается только то, где с нашей стороны предметов нет.
 
 const STEAM_ID = '76561198000000001';
 const TOKEN = 'synthetic.web.token';
@@ -20,6 +20,9 @@ const offer = (over: Record<string, unknown> = {}) => ({
     items_to_receive: [item], ...over,
 });
 const listBody = (...offers: object[]) => ({ response: { trade_offers_received: offers } });
+const GIFT = { id: '5000000001', partner: PARTNER_ID64, items: 1 };
+const offerPage = (days: number | null) => days === null ? '<html>no script here</html>'
+    : `<script>var g_daysMyEscrow = 0;\nvar g_daysTheirEscrow = ${days};</script>`;
 
 const account = (id = 'gift-test') => {
     const instance = new SteamAccount({ id, accountName: 'fake', maFile: {}, secondary: {} } as any);
@@ -34,6 +37,7 @@ const list = (body: object, status = 200) => api().get('/IEconService/GetTradeOf
 beforeEach(() => {
     nock.disableNetConnect();
     GIFT_OFFER_TIMING.betweenAcceptsMs = 0;
+    forgetHeldGiftOffers();
     mockRoute.proxy = null; mockRoute.proxyState = 'none'; mockRoute.proxyId = null;
 });
 afterEach(() => {
@@ -80,7 +84,7 @@ describe('SteamAccount.acceptGiftOffers', () => {
             .matchHeader('cookie', /sessionid=synthetic-session/)
             .post('/tradeoffer/5000000001/accept', body => { form = body; return true; })
             .reply(200, { tradeid: '777' });
-        expect(await account().acceptGiftOffers()).toEqual([{ id: '5000000001', ok: true }]);
+        expect(await account().acceptGiftOffers()).toEqual([{ id: '5000000001', partner: PARTNER_ID64, items: 1, ok: true }]);
         expect(form).toEqual({ sessionid: 'synthetic-session', serverid: '1', tradeofferid: '5000000001', partner: PARTNER_ID64, captcha: '' });
     });
 
@@ -94,15 +98,15 @@ describe('SteamAccount.acceptGiftOffers', () => {
         nock('https://steamcommunity.com').post('/tradeoffer/5000000001/accept').reply(500, { strError: 'There was an error accepting this trade offer. (28)' });
         nock('https://steamcommunity.com').post('/tradeoffer/5000000002/accept').reply(200, { tradeid: '778' });
         expect(await account().acceptGiftOffers()).toEqual([
-            { id: '5000000001', ok: false, reason: 'There was an error accepting this trade offer. (28)' },
-            { id: '5000000002', ok: true },
+            { ...GIFT, ok: false, reason: 'There was an error accepting this trade offer. (28)' },
+            { ...GIFT, id: '5000000002', ok: true },
         ]);
     });
 
     it('a reply that asks for a confirmation is not counted as accepted', async () => {
         list(listBody(offer()));
         nock('https://steamcommunity.com').post('/tradeoffer/5000000001/accept').reply(200, { tradeid: null, needs_mobile_confirmation: true });
-        expect(await account().acceptGiftOffers()).toEqual([{ id: '5000000001', ok: false, reason: 'not completed' }]);
+        expect(await account().acceptGiftOffers()).toEqual([{ ...GIFT, ok: false, reason: 'not completed' }]);
     });
 
     it('the list request fails: the error carries the status and never the token', async () => {
@@ -110,6 +114,61 @@ describe('SteamAccount.acceptGiftOffers', () => {
         const error = await account().acceptGiftOffers().catch(err => err);
         expect(error.reason).toBe('HTTP 403');
         expect(String(error.message) + String(error.stack)).not.toContain(TOKEN);
+    });
+
+    describe('filters (SDA-48)', () => {
+        const community = () => nock('https://steamcommunity.com');
+        const anyone = { allowSender: () => true, skipEscrow: true };
+
+        it('a sender that is not allowed: the gift is left alone, without a request for it', async () => {
+            list(listBody(offer(), offer({ tradeofferid: '5000000002', accountid_other: PARTNER_ACCOUNT_ID + 1 })));
+            community().post('/tradeoffer/5000000001/accept').reply(200, { tradeid: '777' });
+            const policy = { allowSender: (partner: string) => partner === PARTNER_ID64, skipEscrow: false };
+            expect(await account().acceptGiftOffers(policy)).toEqual([
+                { ...GIFT, ok: true },
+                { id: '5000000002', partner: '76561198000000002', items: 1, ok: false, skipped: 'sender' },
+            ]);
+        });
+
+        it('escrow check on, no hold on the sender side: the offer page is read, then the gift is accepted', async () => {
+            list(listBody(offer()));
+            community().get('/tradeoffer/5000000001/').reply(200, offerPage(0));
+            community().post('/tradeoffer/5000000001/accept').reply(200, { tradeid: '777' });
+            expect(await account().acceptGiftOffers(anyone)).toEqual([{ ...GIFT, ok: true }]);
+        });
+
+        it.each([
+            ['a hold of 15 days', 200, offerPage(15)],
+            ['a page without the hold value', 200, offerPage(null)],
+            ['a page that did not load', 500, 'error'],
+        ])('escrow check on, %s: the gift is not accepted', async (_name, status, page) => {
+            list(listBody(offer()));
+            community().get('/tradeoffer/5000000001/').reply(status, page);
+            expect(await account().acceptGiftOffers(anyone)).toEqual([{ ...GIFT, ok: false, skipped: 'escrow' }]);
+        });
+
+        it('a held gift is not looked up again on the next round, until the cache expires', async () => {
+            const instance = account();
+            list(listBody(offer()));
+            community().get('/tradeoffer/5000000001/').reply(200, offerPage(15));
+            await instance.acceptGiftOffers(anyone);
+            list(listBody(offer()));
+            expect(await instance.acceptGiftOffers(anyone)).toEqual([{ ...GIFT, ok: false, skipped: 'escrow' }]);
+
+            GIFT_OFFER_TIMING.escrowCacheMs = -1;
+            forgetHeldGiftOffers();
+            list(listBody(offer()));
+            community().get('/tradeoffer/5000000001/').reply(200, offerPage(0));
+            community().post('/tradeoffer/5000000001/accept').reply(200, { tradeid: '777' });
+            expect(await instance.acceptGiftOffers(anyone)).toEqual([{ ...GIFT, ok: true }]);
+            GIFT_OFFER_TIMING.escrowCacheMs = 60 * 60_000;
+        });
+
+        it('escrow check off: the offer page is not requested', async () => {
+            list(listBody(offer()));
+            community().post('/tradeoffer/5000000001/accept').reply(200, { tradeid: '777' });
+            expect(await account().acceptGiftOffers({ allowSender: () => true, skipEscrow: false })).toEqual([{ ...GIFT, ok: true }]);
+        });
     });
 
     it.each([

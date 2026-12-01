@@ -26,7 +26,7 @@ export function appSettingsSaveListener(event: IpcMainEvent, incoming: unknown) 
         const result = backgroundMode.update(incoming);
         if (!result.ok) event.reply(AppSettingsChannels.APP_SETTINGS_ERROR, { message: result.message });
         replyView(event);
-        // SDA-67: the gift offers check starts or stops with its switch
+        // SDA-48: the gift offers check starts or stops with its switch
         giftAutoAccept.sync();
     } catch (err) {
         replyError(event, err);

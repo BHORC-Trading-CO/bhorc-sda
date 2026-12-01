@@ -664,7 +664,42 @@
       "title": "Trade offers",
       "autoAcceptGifts": {
         "label": "Accept gift trade offers",
-        "hint": "SDA accepts incoming trade offers in which your account gives nothing. Every account except archived ones is checked once every few minutes. Offers where you give something are left untouched."
+        "hint": "SDA accepts incoming trade offers in which your account gives nothing. Offers where you give something are left untouched."
+      },
+      "skipEscrow": {
+        "label": "Skip gifts that go on trade hold",
+        "hint": "When the sender has no mobile authenticator, Steam holds the items for days. Such a gift is left for you to decide; if SDA cannot find out, it is left too."
+      },
+      "senders": {
+        "label": "Accept gifts from",
+        "anyone": "Anyone",
+        "own": "Only accounts in this SDA",
+        "list": "Only the SteamID64 list"
+      },
+      "allowed": {
+        "label": "Allowed senders",
+        "placeholder": "One SteamID64 per line",
+        "save": "Save list",
+        "invalid": "Not a SteamID64: {{value}}",
+        "tooMany": "No more than {{max}} senders"
+      },
+      "scope": {
+        "label": "Check accounts",
+        "all": "All active accounts",
+        "groups": "Only selected groups",
+        "noGroups": "There are no groups yet. Create one on the accounts page.",
+        "none": "No group is selected: no account is checked."
+      },
+      "interval": {
+        "label": "Check every, minutes",
+        "hint": "Each pause is randomized by up to 30%.",
+        "invalid": "A whole number from {{min}} to {{max}}"
+      },
+      "log": {
+        "title": "Accepted gifts",
+        "empty": "No gift has been accepted yet.",
+        "items": "items: {{count}}",
+        "from": "from {{partner}}"
       }
     }
   },

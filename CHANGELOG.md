@@ -6,7 +6,7 @@ All notable changes to BHORC SDA. Versions follow the installers published on
 ## 1.2.0 (2026-12-01)
 
 ### Added
-- Settings: "Accept gift trade offers". When it is on, SDA accepts incoming trade offers in which the account gives nothing, for every account except archived ones. Off by default.
+- Settings: "Accept gift trade offers". When it is on, SDA accepts incoming trade offers in which the account gives nothing. Off by default. You choose whose gifts are accepted (anyone, only accounts kept in this SDA, or a SteamID64 list), which accounts are checked (all active ones or selected groups), how often, and whether a gift that would go on trade hold is skipped. Accepted gifts are listed on the same page.
 - Registration date column in the accounts table.
 - A failed sign-in or refresh is visible in the row: the button turns amber and names the reason. The same failure of several accounts gives one message with their numbers and logins.
 - "Reload all data" shows that it is running and ignores a second click.

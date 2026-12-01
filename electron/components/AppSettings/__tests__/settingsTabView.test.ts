@@ -1,10 +1,19 @@
 // Settings page markup (SDA-35, SDA-36): wording per platform, what is disabled and why.
 jest.mock("react-i18next", () => ({
-    useTranslation: () => ({ t: (key: string) => key }),
+    useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
     Trans: () => null,
 }));
 const mockAppSettings: Record<string, any> = {};
-jest.mock("../../../../src/store/store", () => ({ __esModule: true, default: { get appSettings() { return mockAppSettings; } } }));
+const mockGiftOffers: Record<string, any> = {};
+const mockGroups: { list: any[] } = { list: [] };
+jest.mock("../../../../src/store/store", () => ({
+    __esModule: true,
+    default: {
+        get appSettings() { return mockAppSettings; },
+        get giftOffers() { return mockGiftOffers; },
+        groups: { getGroups: () => mockGroups.list },
+    },
+}));
 
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,9 +21,12 @@ import SettingsTab from "../../../../src/pages/Main/tabs/SettingsTab/SettingsTab
 
 const g = globalThis as any;
 const ALL_OFF = { closeToTray: false, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false };
+const GIFT_DEFAULTS = { senders: "anyone", allowedSenders: [], skipEscrow: false, intervalMinutes: 3, scope: "all", groupIds: [] };
 
-function render(platform: NodeJS.Platform, state: Record<string, any>) {
+function render(platform: NodeJS.Platform, state: Record<string, any>, gifts: Record<string, any> = {}, groups: any[] = []) {
     g.window = { Main: { platform } };
+    mockGroups.list = groups;
+    Object.assign(mockGiftOffers, { isLoaded: true, settings: GIFT_DEFAULTS, log: [], error: null, save: jest.fn() }, gifts);
     Object.assign(mockAppSettings, { isLoaded: true, settings: ALL_OFF, loginItem: "supported", trayUnavailable: false, error: null, set: jest.fn() }, state);
     return renderToStaticMarkup(React.createElement(SettingsTab));
 }
@@ -80,4 +92,48 @@ it("gift trade offers: its own card, the switch reflects the stored value", () =
     expect(html).toContain("settings.tradeOffers.title");
     expect(switchOf(html, "settings-auto-accept-gifts")).toContain('aria-checked="true"');
     expect(switchOf(html, "settings-auto-accept-gifts")).toContain('aria-describedby="settings-auto-accept-gifts-hint"');
+});
+
+describe("gift trade offers card (SDA-48)", () => {
+    const ID = "76561198000000001";
+
+    it("defaults: anyone, all accounts, 3 minutes, an empty log; no sender list and no groups shown", () => {
+        const html = render("win32", {});
+        expect(switchOf(html, "settings-gift-skip-escrow")).toContain('aria-checked="false"');
+        expect(html).toMatch(/<option selected="" value="anyone">/);
+        expect(html).toMatch(/<option selected="" value="all">/);
+        expect(html).toMatch(/data-testid="settings-gift-interval"[^>]*value="3"/);
+        expect(html).toContain("settings.tradeOffers.log.empty");
+        expect(html).not.toContain("settings-gift-allowed");
+        expect(html).not.toContain("settings-gift-groups");
+    });
+
+    it("sender list mode: the list is shown, one id per line", () => {
+        const html = render("win32", {}, { settings: { ...GIFT_DEFAULTS, senders: "list", allowedSenders: [ID, "76561198000000002"] } });
+        expect(html).toMatch(/<textarea[^>]*data-testid="settings-gift-allowed"[^>]*>76561198000000001\n76561198000000002<\/textarea>/);
+    });
+
+    it("groups mode: active groups as checkboxes, the selected one checked; none selected -> a note", () => {
+        const groups = [{ id: "g1", name: "Farm" }, { id: "g2", name: "Main" }];
+        const html = render("win32", {}, { settings: { ...GIFT_DEFAULTS, scope: "groups", groupIds: ["g2"] } }, groups);
+        expect(html).toMatch(/<input type="checkbox"\/><span>Farm<\/span>/);
+        expect(html).toMatch(/<input type="checkbox" checked=""\/><span>Main<\/span>/);
+        expect(html).not.toContain("settings.tradeOffers.scope.none");
+        expect(render("win32", {}, { settings: { ...GIFT_DEFAULTS, scope: "groups" } }, groups)).toContain("settings.tradeOffers.scope.none");
+        expect(render("win32", {}, { settings: { ...GIFT_DEFAULTS, scope: "groups" } })).toContain('data-testid="settings-gift-no-groups"');
+    });
+
+    it("accepted gifts are listed with the account; a refusal from main is shown", () => {
+        const log = [{ time: 1, accountId: "a", accountName: "login-a", offerId: "5", partner: ID, items: 2 }];
+        const html = render("win32", {}, { log, error: "The interval was not saved" });
+        expect(html).toContain(">login-a</span>");
+        expect(html).not.toContain("settings.tradeOffers.log.empty");
+        expect(html).toContain('role="alert">The interval was not saved</p>');
+    });
+
+    it("nothing but the switches until main has answered", () => {
+        const html = render("win32", {}, { isLoaded: false });
+        expect(html).toContain("settings-auto-accept-gifts");
+        expect(html).not.toContain("settings-gift-senders");
+    });
 });

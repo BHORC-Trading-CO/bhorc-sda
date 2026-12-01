@@ -1,5 +1,5 @@
 /**
- * Application settings from the Settings page (SDA-35, SDA-36, SDA-67), config.json key "appSettings".
+ * Application settings from the Settings page (SDA-35, SDA-36, SDA-48), config.json key "appSettings".
  * Installs without the key read as all false: closing the window quits as before, no login item,
  * trade offers are left alone.
  */
