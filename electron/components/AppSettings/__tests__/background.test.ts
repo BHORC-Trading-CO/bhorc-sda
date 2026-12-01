@@ -29,7 +29,7 @@ describe("closing the main window: hide to the tray or close", () => {
 
 describe("start without the main window", () => {
     const allOff = { ...DEFAULT_APP_SETTINGS };
-    const minimizedAtLogin = { closeToTray: false, launchAtLogin: true, startMinimized: true };
+    const minimizedAtLogin = { closeToTray: false, launchAtLogin: true, startMinimized: true, autoAcceptGifts: false };
     const login = (wasOpenedAtLogin: boolean, wasOpenedAsHidden: boolean) => ({ wasOpenedAtLogin, wasOpenedAsHidden });
 
     it.each(["win32", "darwin"] as const)("%s: --hidden with launch at login + start minimized on", (platform) => {
@@ -53,7 +53,7 @@ describe("start without the main window", () => {
     // who never turned these settings on.
     it.each([
         ["all off", allOff],
-        ["start minimized off", { ...minimizedAtLogin, startMinimized: false }],
+        ["start minimized off", { ...minimizedAtLogin, startMinimized: false, autoAcceptGifts: false }],
         ["launch at login off", { ...minimizedAtLogin, launchAtLogin: false }],
     ])("%s: window shown even if macOS opened SDA as a hidden login item or --hidden is passed", (_name, settings) => {
         expect(hiddenStartRequested({ argv: ["bhorc-sda"], platform: "darwin", login: login(true, true), settings })).toBe(false);
@@ -82,7 +82,7 @@ describe("when the tray icon exists", () => {
         expect(wantsTray({ ...DEFAULT_APP_SETTINGS, closeToTray: true }, false)).toBe(true);
         expect(wantsTray({ ...DEFAULT_APP_SETTINGS }, true)).toBe(true);
         // Launch at login alone does not put SDA in the tray.
-        expect(wantsTray({ closeToTray: false, launchAtLogin: true, startMinimized: true }, false)).toBe(false);
+        expect(wantsTray({ closeToTray: false, launchAtLogin: true, startMinimized: true, autoAcceptGifts: false }, false)).toBe(false);
     });
 });
 

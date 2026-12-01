@@ -1,6 +1,7 @@
 import { IpcMainEvent } from "electron";
 import AppSettingsChannels from "../../../interfaces/IpcChannels/AppSettingsChannels";
 import backgroundMode from "../backgroundMode";
+import giftAutoAccept from "../../SteamAccount/giftAutoAccept";
 
 function replyView(event: IpcMainEvent) {
     event.reply(AppSettingsChannels.APP_SETTINGS_GET, backgroundMode.view());
@@ -25,6 +26,8 @@ export function appSettingsSaveListener(event: IpcMainEvent, incoming: unknown) 
         const result = backgroundMode.update(incoming);
         if (!result.ok) event.reply(AppSettingsChannels.APP_SETTINGS_ERROR, { message: result.message });
         replyView(event);
+        // SDA-67: the gift offers check starts or stops with its switch
+        giftAutoAccept.sync();
     } catch (err) {
         replyError(event, err);
         try {

@@ -10,7 +10,7 @@ import { LOGIN_ITEM_NAME } from "../loginItem";
 // quits, start hidden, second launch, the tray menu and the login item. The mock BrowserWindow
 // emits 'close' with preventDefault, then 'closed' — as Electron does for the system close button.
 
-const ALL_OFF: AppSettingsInterface = { closeToTray: false, launchAtLogin: false, startMinimized: false };
+const ALL_OFF: AppSettingsInterface = { closeToTray: false, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false };
 const mockApp = app as any;
 const quit = jest.fn();
 const modes: BackgroundMode[] = [];
@@ -23,7 +23,7 @@ function makeMode(platform: NodeJS.Platform, stored: Partial<AppSettingsInterfac
     return mode;
 }
 
-const MINIMIZED_AT_LOGIN = { launchAtLogin: true, startMinimized: true };
+const MINIMIZED_AT_LOGIN = { launchAtLogin: true, startMinimized: true, autoAcceptGifts: false };
 /** Our Windows Run entry for this program as Electron 17 lists it in launchItems. */
 const ourEntry = (over: object = {}) => ({ name: LOGIN_ITEM_NAME, path: process.execPath, args: [], scope: "user", enabled: true, ...over });
 const patch = (key: keyof AppSettingsInterface, value: boolean) => ({ key, value });
@@ -353,7 +353,7 @@ describe("saving from the Settings page (one switch per save)", () => {
         start(mode);
         mode.update(patch("launchAtLogin", true));
         mode.update(patch("startMinimized", true));
-        expect(AppSettingsStorage.Get()).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: true });
+        expect(AppSettingsStorage.Get()).toEqual({ closeToTray: true, launchAtLogin: true, startMinimized: true, autoAcceptGifts: false });
     });
 
     it("Windows: launch at login registers this exe, start minimized adds --hidden, off removes it", () => {
@@ -374,7 +374,7 @@ describe("saving from the Settings page (one switch per save)", () => {
     });
 
     it("macOS: openAtLogin + openAsHidden", () => {
-        const mode = makeMode("darwin", { startMinimized: true });
+        const mode = makeMode("darwin", { startMinimized: true, autoAcceptGifts: false });
         start(mode);
         mode.update(patch("launchAtLogin", true));
         expect(mockApp.setLoginItemSettings).toHaveBeenLastCalledWith({ openAtLogin: true, openAsHidden: true });
@@ -391,6 +391,9 @@ describe("saving from the Settings page (one switch per save)", () => {
             expect(mockApp.setLoginItemSettings).not.toHaveBeenCalled();
             expect(AppSettingsStorage.Get()).toEqual({ ...ALL_OFF, closeToTray: true });
             expect(mode.view()).toEqual({ settings: { ...ALL_OFF, closeToTray: true }, loginItem: support, trayUnavailable: false });
+            // SDA-67: not a startup switch, so it is stored wherever SDA runs
+            expect(mode.update(patch("autoAcceptGifts", true))).toEqual({ ok: true });
+            expect(AppSettingsStorage.Get()).toEqual({ ...ALL_OFF, closeToTray: true, autoAcceptGifts: true });
         });
 
     it("a development run sharing config.json does not switch off the installed copy's launch at login", () => {
@@ -415,7 +418,7 @@ describe("saving from the Settings page (one switch per save)", () => {
     it("malformed save: rejected, nothing changes", () => {
         const mode = makeMode("win32", { closeToTray: true });
         start(mode);
-        expect(mode.update({ closeToTray: false, launchAtLogin: false, startMinimized: false })).toEqual({ ok: false, message: "Settings were not saved: unexpected values." });
+        expect(mode.update({ closeToTray: false, launchAtLogin: false, startMinimized: false, autoAcceptGifts: false })).toEqual({ ok: false, message: "Settings were not saved: unexpected values." });
         expect(mode.update({ key: "closeToTray", value: "no" })).toEqual({ ok: false, message: "Settings were not saved: unexpected values." });
         expect(AppSettingsStorage.Get()).toEqual({ ...ALL_OFF, closeToTray: true });
         expect(mode.tray.ready).toBe(true);

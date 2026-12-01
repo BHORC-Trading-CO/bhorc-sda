@@ -3,9 +3,10 @@
 All notable changes to BHORC SDA. Versions follow the installers published on
 [GitHub Releases](https://github.com/BHORC-Trading-CO/bhorc-sda/releases).
 
-## Unreleased
+## 1.2.0 (2026-12-01)
 
 ### Added
+- Settings: "Accept gift trade offers". When it is on, SDA accepts incoming trade offers in which the account gives nothing, for every account except archived ones. Off by default.
 - Registration date column in the accounts table.
 - A failed sign-in or refresh is visible in the row: the button turns amber and names the reason. The same failure of several accounts gives one message with their numbers and logins.
 - "Reload all data" shows that it is running and ignores a second click.

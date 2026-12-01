@@ -79,6 +79,30 @@ const BackgroundCard = observer(() => {
   );
 });
 
+// SDA-67: incoming trade offers in which the account gives nothing are accepted in the background.
+const TradeOffersCard = observer(() => {
+  const { t } = useTranslation();
+  const { settings } = store.appSettings;
+
+  return (
+    <section className="browser-card" aria-labelledby="settings-trade-offers-title" data-testid="settings-trade-offers">
+      <div className="browser-card__head">
+        <span className="browser-card__icon" aria-hidden="true"><Icon name="settings" /></span>
+        <h2 className="browser-card__title" id="settings-trade-offers-title">{t("settings.tradeOffers.title")}</h2>
+      </div>
+      <ul className="browser-list">
+        <SettingRow
+          id="settings-auto-accept-gifts"
+          label={t("settings.tradeOffers.autoAcceptGifts.label")}
+          hint={t("settings.tradeOffers.autoAcceptGifts.hint")}
+          checked={settings.autoAcceptGifts}
+          onChange={(checked) => store.appSettings.set("autoAcceptGifts", checked)}
+        />
+      </ul>
+    </section>
+  );
+});
+
 const SettingsTab: FC = observer(() => {
   const { t } = useTranslation();
   return (
@@ -93,6 +117,7 @@ const SettingsTab: FC = observer(() => {
         {store.appSettings.isLoaded ? (
           <div className="browser-tab__grid">
             <BackgroundCard />
+            <TradeOffersCard />
           </div>
         ) : null}
       </div>

@@ -15,6 +15,7 @@ import { setMainLanguage, t } from "../../i18n";
 import languageListeners from "./listenersRouters/languageListenersRouter";
 import type AccountImages from "../Images/accountImages";
 import backgroundMode from "../AppSettings/backgroundMode";
+import giftAutoAccept from "../SteamAccount/giftAutoAccept";
 import { squirrelMaintenanceEvent } from "../AppSettings/squirrelEvents";
 
 class Application {
@@ -98,6 +99,8 @@ class Application {
   secondStage(cb: () => void) {
     Manager.Load();
     listeners();
+    // SDA-67: если настройка включена, фоновый обход подарочных обменов начинается с запуском
+    giftAutoAccept.sync();
     cb();
   }
 
