@@ -619,10 +619,10 @@
       "title": "Extensions",
       "count": "{{on}} of {{total}} on",
       "countRich": "<n>{{on}}</n> of <n>{{total}}</n> on",
-      "add": "Add extension",
+      "add": "Add folder",
       "picking": "Choosing a folder…",
       "warning": "Extensions run inside every account's browser and can read its Steam session. Add only extensions you trust.",
-      "hint": "Choose an unpacked extension folder with manifest.json. Packed .crx files are not supported: unpack the file first, then choose the folder.",
+      "hint": "Paste a Chrome Web Store extension link, or choose an unpacked extension folder with manifest.json. Packed .crx files are not supported: unpack the file first, then choose the folder.",
       "empty": "No extensions. Accounts' browsers start without them.",
       "toggle": "Load {{name}} in browsers",
       "on": "On",
@@ -631,6 +631,15 @@
       "status": {
         "missing": "Folder or manifest.json not found. Skipped at launch.",
         "invalid": "The folder or its manifest.json no longer passes the check. Skipped at launch."
+      },
+      "store": {
+        "label": "Chrome Web Store extension link",
+        "install": "Install",
+        "installing": "Installing…",
+        "errors": {
+          "empty": "Paste a link to the extension page in the Chrome Web Store.",
+          "invalid": "This is not a Chrome Web Store extension link. Copy the address of the extension page: https://chromewebstore.google.com/detail/…"
+        }
       }
     }
   },

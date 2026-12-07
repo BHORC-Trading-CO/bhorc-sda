@@ -92,6 +92,23 @@
         "manifestTooLarge": "manifest.json in {{folder}} is larger than 1 MB.",
         "notPicked": "Extensions are added only through the folder dialog. This one was not saved: {{folder}}",
         "duplicate": "{{name}} is already in the list."
+      },
+      "webStore": {
+        "invalidLink": "This is not a Chrome Web Store extension link.",
+        "notFound": "Chrome Web Store has no extension {{id}}: it was removed, is not public, or the link is wrong.",
+        "download": "Could not download the extension from Chrome Web Store: {{reason}}",
+        "tooLarge": "The extension is larger than {{mb}} MB and was not downloaded.",
+        "extractTimeout": "Unpacking the extension did not finish in {{minutes}} min.",
+        "badArchive": "The extension archive from Chrome Web Store could not be unpacked.",
+        "inUse": "The previous version of this extension is in use. Close the accounts' browsers and install again.",
+        "busy": "Another extension is being installed. Wait for it to finish.",
+        "crx": {
+          "notCrx": "Chrome Web Store returned a file that is not an extension (.crx).",
+          "crxVersion": "Chrome Web Store returned an extension in an unsupported format (CRX3 is required).",
+          "badHeader": "The extension file from Chrome Web Store is damaged.",
+          "wrongId": "Chrome Web Store returned a different extension than the one requested. It was not installed.",
+          "badSignature": "The extension signature does not match: the file was damaged or modified on the way. It was not installed."
+        }
       }
     },
     "avatar": {

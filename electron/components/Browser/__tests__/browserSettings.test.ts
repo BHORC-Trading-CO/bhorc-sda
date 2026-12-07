@@ -134,8 +134,18 @@ describe("папка расширения: manifest.json", () => {
     it("manifest с BOM разбирается", () => {
         expect(inspectExtensionDir(extensionDir(`\uFEFF${JSON.stringify(GOOD)}`)).ok).toBe(true);
     });
-    it("имя __MSG_…__ -> имя папки", () => {
+    it("имя __MSG_…__ без _locales -> имя папки", () => {
         const dir = extensionDir({ ...GOOD, name: "__MSG_appName__" });
+        expect(inspectExtensionDir(dir)).toEqual({ ok: true, name: path.basename(dir), version: "1.2.3" });
+    });
+    it("SDA-29: имя __MSG_…__ берётся из _locales/<default_locale>, ключ без учёта регистра", () => {
+        const dir = extensionDir({ ...GOOD, name: "__MSG_appName__", default_locale: "en" });
+        fs.mkdirSync(path.join(dir, "_locales", "en"), { recursive: true });
+        fs.writeFileSync(path.join(dir, "_locales", "en", "messages.json"), JSON.stringify({ APPNAME: { message: "Trade Helper EN" } }));
+        expect(inspectExtensionDir(dir)).toEqual({ ok: true, name: "Trade Helper EN", version: "1.2.3" });
+    });
+    it("SDA-29: default_locale с «..» не читается — имя папки", () => {
+        const dir = extensionDir({ ...GOOD, name: "__MSG_appName__", default_locale: "../x" });
         expect(inspectExtensionDir(dir)).toEqual({ ok: true, name: path.basename(dir), version: "1.2.3" });
     });
     it("без версии — пустая строка", () => {

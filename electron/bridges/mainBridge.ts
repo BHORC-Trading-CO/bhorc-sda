@@ -21,7 +21,7 @@ import CompiledGroupInterface from '../interfaces/Group/CompiledGroupInterface';
 import TableOptions from '../interfaces/TableOptions/TableOptions';
 import WindowsChannels from '../interfaces/IpcChannels/WindowsChannels';
 import BrowserChannels from '../interfaces/IpcChannels/BrowserChannels';
-import BrowserSettingsInterface, { BrowserSettingsError, BrowserSettingsView } from '../interfaces/Browser/BrowserSettingsInterface';
+import BrowserSettingsInterface, { BrowserInstallResult, BrowserSettingsError, BrowserSettingsView } from '../interfaces/Browser/BrowserSettingsInterface';
 import AppSettingsChannels from '../interfaces/IpcChannels/AppSettingsChannels';
 import GiftOffersChannels from '../interfaces/IpcChannels/GiftOffersChannels';
 import { GiftOffersError, GiftOffersPatch, GiftOffersView } from '../interfaces/GiftOffers/GiftOffersInterface';
@@ -275,6 +275,14 @@ const browser = {
   /** Выбрать папку распакованного расширения в нативном диалоге */
   pickExtension: () => {
     ipcRenderer.send(BrowserChannels.BROWSER_PICK_EXTENSION);
+  },
+  /** SDA-29: установить расширение по ссылке на Chrome Web Store; качает и проверяет main */
+  installExtension: (link: string) => {
+    ipcRenderer.send(BrowserChannels.BROWSER_INSTALL_EXTENSION, link);
+  },
+  /** Установка из Chrome Web Store закончилась (успешно или с ошибкой в onError) */
+  onInstallDone: (listener: (event: IpcRendererEvent, result: BrowserInstallResult) => void) => {
+    ipcRenderer.on(BrowserChannels.BROWSER_INSTALL_EXTENSION, listener);
   },
   /** Отказ сохранения или выбора папки: блок страницы и текст, уже переведённый */
   onError: (listener: (event: IpcRendererEvent, error: BrowserSettingsError) => void) => {

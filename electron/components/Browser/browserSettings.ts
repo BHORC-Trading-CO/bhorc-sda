@@ -142,6 +142,27 @@ function readManifestText(file: string): ManifestRead {
 }
 
 /**
+ * SDA-29: у расширений из Chrome Web Store имя почти всегда «__MSG_…__». Берём перевод из
+ * messages.json локали по умолчанию; читается тем же безопасным способом, что и manifest.json.
+ */
+function localizedName(dir: string, placeholder: string, defaultLocale: unknown): string | null {
+    if (typeof defaultLocale !== "string" || !/^[A-Za-z0-9_-]{1,20}$/.test(defaultLocale)) return null;
+    const key = placeholder.slice("__MSG_".length, -"__".length).toLowerCase();
+    const read = readManifestText(path.join(dir, "_locales", defaultLocale, "messages.json"));
+    if (!read.ok) return null;
+    try {
+        const messages = JSON.parse(read.text.replace(/^﻿/, ""));
+        if (!messages || typeof messages !== "object") return null;
+        // Ключи сообщений в Chrome без учёта регистра.
+        const found = Object.keys(messages).find((name) => name.toLowerCase() === key);
+        const message = found && messages[found] && messages[found].message;
+        return typeof message === "string" && message.trim() ? message.trim().slice(0, 200) : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Проверка папки распакованного расширения. Синхронная: читается один маленький manifest.json,
  * а вызывается и из generateChromeFlags(), который синхронный.
  *
@@ -174,8 +195,10 @@ export function inspectExtensionDir(dir: string): ExtensionDirInfo {
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return { ok: false, problem: "badJson" };
     if (manifest.manifest_version !== 2 && manifest.manifest_version !== 3) return { ok: false, problem: "manifestVersion" };
     if (typeof manifest.name !== "string" || !manifest.name.trim()) return { ok: false, problem: "noName" };
-    // Локализованное имя (__MSG_appName__) без разбора _locales: показываем имя папки.
-    const name = MESSAGE_PLACEHOLDER.test(manifest.name.trim()) ? path.basename(dir) : manifest.name.trim();
+    // Локализованное имя (__MSG_appName__) — из _locales/<default_locale>; не нашлось — имя папки.
+    const name = MESSAGE_PLACEHOLDER.test(manifest.name.trim())
+        ? localizedName(dir, manifest.name.trim(), manifest.default_locale) || path.basename(dir)
+        : manifest.name.trim();
     const version = typeof manifest.version === "string" ? manifest.version : "";
     return { ok: true, name, version };
 }
@@ -292,4 +315,23 @@ export function addExtensionDir(dir: string, current: BrowserSettingsInterface):
             restoreTabs: current.restoreTabs,
         },
     };
+}
+
+/**
+ * SDA-29: папка, которую main сам распаковал из Chrome Web Store. Повторная установка того же
+ * расширения — обновление: папка та же, запись в списке остаётся как была (вкл/выкл, место).
+ */
+export function addInstalledExtensionDir(dir: string, current: BrowserSettingsInterface): SettingsUpdate {
+    const canonical = canonicalExtensionDir(dir);
+    if (canonical !== null && current.extensions.some((extension) => extension.path === canonical)) {
+        return {
+            ok: true,
+            settings: {
+                startLinks: [...current.startLinks],
+                extensions: current.extensions.map((extension) => ({ ...extension })),
+                restoreTabs: current.restoreTabs,
+            },
+        };
+    }
+    return addExtensionDir(dir, current);
 }

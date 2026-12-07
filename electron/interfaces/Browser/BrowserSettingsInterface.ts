@@ -34,6 +34,11 @@ export interface BrowserSettingsError {
     message: string;
 }
 
+/** SDA-29: установка из Chrome Web Store закончилась; ok — расширение в списке. */
+export interface BrowserInstallResult {
+    ok: boolean;
+}
+
 export interface BrowserSettingsView {
     startLinks: string[];
     extensions: BrowserExtensionView[];

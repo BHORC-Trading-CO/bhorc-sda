@@ -5,6 +5,12 @@ enum BrowserChannels {
     'BROWSER_SETTINGS_SAVE' = 'BROWSER_SETTINGS_SAVE',
     /** Выбрать папку расширения в нативном диалоге main и добавить её в список. */
     'BROWSER_PICK_EXTENSION' = 'BROWSER_PICK_EXTENSION',
+    /**
+     * SDA-29: установить расширение из Chrome Web Store по ссылке. Ответ на тот же канал —
+     * BrowserInstallResult, когда установка закончилась; состояние — BROWSER_SETTINGS_GET,
+     * отказ — BROWSER_SETTINGS_ERROR.
+     */
+    'BROWSER_INSTALL_EXTENSION' = 'BROWSER_INSTALL_EXTENSION',
     /** Отказ сохранения или выбора папки; текст уже переведён в main. */
     'BROWSER_SETTINGS_ERROR' = 'BROWSER_SETTINGS_ERROR'
 }

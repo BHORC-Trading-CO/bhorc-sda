@@ -183,7 +183,8 @@ export function httpsGet(
         // Тело ответа с ошибкой не нужно: соединение закрываем сразу, иначе недосланное
         // тело держало бы его открытым уже без таймаута.
         req.destroy();
-        return reject(new Error(t("errors.chromium.httpStatus", { url, status })));
+        // Код ответа — и в свойстве: вызывающему бывает нужно отличить 404 (SDA-29).
+        return reject(Object.assign(new Error(t("errors.chromium.httpStatus", { url, status })), { status }));
       }
       onResponse(res);
     });
