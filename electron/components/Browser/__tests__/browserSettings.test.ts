@@ -9,6 +9,7 @@ import {
     checkStartLinks,
     DEFAULT_START_LINK,
     effectiveStartLinks,
+    extensionIconDataUrl,
     inspectExtensionDir,
     isValidStartLink,
     launchExtensionPaths,
@@ -431,5 +432,46 @@ describe("SDA-33: вкладки прошлого сеанса", () => {
         // Переведено, а не скопировано из en.
         expect(new Set(texts.map((text) => text.label)).size).toBe(3);
         expect(new Set(texts.map((text) => text.hint)).size).toBe(3);
+    });
+});
+
+describe("SDA-29: иконка расширения", () => {
+    const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 1)]);
+    const withFiles = (manifest: object, files: Record<string, Buffer | string>) => {
+        const dir = extensionDir(manifest);
+        for (const [name, content] of Object.entries(files)) {
+            fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+            fs.writeFileSync(path.join(dir, name), content);
+        }
+        return dir;
+    };
+
+    it("из icons: ближайшая к 48 px, data URL по содержимому файла", () => {
+        const dir = withFiles({ ...GOOD, icons: { "16": "i16.png", "48": "img/i48.png", "128": "i128.png" } }, {
+            "i16.png": "not an image",
+            "img/i48.png": PNG,
+            "i128.png": "not an image",
+        });
+        expect(extensionIconDataUrl(dir)).toBe(`data:image/png;base64,${PNG.toString("base64")}`);
+        expect(buildBrowserSettingsView({ startLinks: [], extensions: [{ path: dir, enabled: true }], restoreTabs: false }).extensions[0].icon)
+            .toBe(`data:image/png;base64,${PNG.toString("base64")}`);
+    });
+    it("без icons — иконка кнопки (action.default_icon), строкой или по размерам", () => {
+        expect(extensionIconDataUrl(withFiles({ ...GOOD, action: { default_icon: "/a.png" } }, { "a.png": PNG }))).toMatch(/^data:image\/png;base64,/);
+        expect(extensionIconDataUrl(withFiles({ ...GOOD, browser_action: { default_icon: { "32": "b.png" } } }, { "b.png": PNG }))).toMatch(/^data:image\/png;base64,/);
+    });
+    it("путь из папки наружу, не картинка, SVG, слишком большой файл, нет файла — без иконки", () => {
+        const parent = extensionDir(null);
+        fs.writeFileSync(path.join(parent, "outside.png"), PNG);
+        expect(extensionIconDataUrl(withFiles({ ...GOOD, icons: { "48": "../outside.png" } }, {}))).toBeNull();
+        expect(extensionIconDataUrl(withFiles({ ...GOOD, icons: { "48": "a.png" } }, { "a.png": "<svg/>" }))).toBeNull();
+        expect(extensionIconDataUrl(withFiles({ ...GOOD, icons: { "48": "a.svg" } }, { "a.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>" }))).toBeNull();
+        expect(extensionIconDataUrl(withFiles({ ...GOOD, icons: { "48": "big.png" } }, { "big.png": Buffer.concat([PNG, Buffer.alloc(300 * 1024)]) }))).toBeNull();
+        expect(extensionIconDataUrl(withFiles({ ...GOOD, icons: { "48": "none.png" } }, {}))).toBeNull();
+        expect(extensionIconDataUrl(extensionDir(GOOD))).toBeNull();
+    });
+    it("у расширения без иконки в виде нет поля icon", () => {
+        const view = buildBrowserSettingsView({ startLinks: [], extensions: [{ path: extensionDir(GOOD), enabled: true }], restoreTabs: false });
+        expect(view.extensions[0]).not.toHaveProperty("icon");
     });
 });

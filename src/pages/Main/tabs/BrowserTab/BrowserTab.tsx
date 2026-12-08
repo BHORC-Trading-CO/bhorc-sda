@@ -355,7 +355,13 @@ const ExtensionsCard = observer(() => {
               <span className="browser-extension__state" aria-hidden="true">
                 {extension.enabled ? t("browser.extensions.on") : t("browser.extensions.off")}
               </span>
-              <span className="browser-extension__icon" aria-hidden="true"><Icon name="puzzle" /></span>
+              <span className="browser-extension__icon" aria-hidden="true">
+                {extension.icon ? (
+                  <img className="browser-extension__logo" src={extension.icon} alt="" draggable={false} />
+                ) : (
+                  <Icon name="puzzle" />
+                )}
+              </span>
               <div className="browser-extension__info">
                 <div className="browser-extension__title">
                   <span className="browser-extension__name" title={extension.name}>{extension.name}</span>
