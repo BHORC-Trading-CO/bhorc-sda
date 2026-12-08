@@ -14,6 +14,7 @@ import {
     WebStoreInstallDeps,
     WebStoreInstallError,
 } from "../webStoreExtension";
+import { storeChromeVersion } from "../browserVersion";
 import { t } from "../../../i18n";
 
 function replySettings(event: IpcMainEvent) {
@@ -90,8 +91,9 @@ function webStoreRoot(): string {
 export function defaultWebStoreDeps(): WebStoreInstallDeps {
     return {
         root: webStoreRoot(),
-        // Сборку CRX сервер подбирает под версию Chrome; версия Chromium в Electron свежая.
-        chromeVersion: process.versions.chrome || "",
+        // Сборку CRX сервер подбирает под версию Chrome — берём версию браузеров аккаунтов,
+        // а не Chromium самого Electron (98): для неё многие расширения сервер не отдаёт.
+        chromeVersion: storeChromeVersion(),
         download: (url) => downloadToBuffer(url),
         extract: extractZipBuffer,
         extractTimeoutMs: EXTRACT_TIMEOUT_MS,

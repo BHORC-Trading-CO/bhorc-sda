@@ -380,6 +380,10 @@ export async function installWebStoreExtension(link: unknown, deps: WebStoreInst
     } catch (err: any) {
         if (err instanceof WebStoreInstallError) throw err;
         if (err && err.status === 404) throw new WebStoreInstallError(t("errors.browser.webStore.notFound", { id }));
+        // 204: расширение есть, но для этой версии Chrome сборки нет (minimum_chrome_version выше).
+        if (err && err.status === 204) {
+            throw new WebStoreInstallError(t("errors.browser.webStore.notAvailable", { id, version: deps.chromeVersion }));
+        }
         throw new WebStoreInstallError(t("errors.browser.webStore.download", { reason: err instanceof Error ? err.message : String(err) }));
     }
     const crx = parseCrx(data, id);

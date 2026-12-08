@@ -96,6 +96,7 @@
       "webStore": {
         "invalidLink": "Це не посилання на розширення в Chrome Web Store.",
         "notFound": "У Chrome Web Store немає розширення {{id}}: його видалили, воно не публічне або посилання неправильне.",
+        "notAvailable": "Chrome Web Store не віддав розширення {{id}} для Chrome {{version}}: йому потрібен новіший Chrome або воно недоступне для завантаження.",
         "download": "Не вдалося завантажити розширення з Chrome Web Store: {{reason}}",
         "tooLarge": "Розширення більше за {{mb}} МБ і не завантажене.",
         "extractTimeout": "Розпакування розширення не завершилося за {{minutes}} хв.",

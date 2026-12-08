@@ -96,6 +96,7 @@
       "webStore": {
         "invalidLink": "This is not a Chrome Web Store extension link.",
         "notFound": "Chrome Web Store has no extension {{id}}: it was removed, is not public, or the link is wrong.",
+        "notAvailable": "Chrome Web Store did not give extension {{id}} for Chrome {{version}}: it needs a newer Chrome or is not available for download.",
         "download": "Could not download the extension from Chrome Web Store: {{reason}}",
         "tooLarge": "The extension is larger than {{mb}} MB and was not downloaded.",
         "extractTimeout": "Unpacking the extension did not finish in {{minutes}} min.",

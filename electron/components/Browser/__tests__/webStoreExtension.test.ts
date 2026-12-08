@@ -257,6 +257,11 @@ describe("установка из магазина", () => {
             throw Object.assign(new Error("responded with 404"), { status: 404 });
         };
         await expect(installWebStoreExtension(link, deps(root, notFound))).rejects.toThrow(`Chrome Web Store has no extension ${EXT_ID}`);
+        const noBuild = async () => {
+            throw Object.assign(new Error("responded with 204"), { status: 204 });
+        };
+        await expect(installWebStoreExtension(link, deps(root, noBuild)))
+            .rejects.toThrow(`Chrome Web Store did not give extension ${EXT_ID} for Chrome 130.0.0.0`);
         const offline = async () => {
             throw new Error("getaddrinfo ENOTFOUND");
         };
