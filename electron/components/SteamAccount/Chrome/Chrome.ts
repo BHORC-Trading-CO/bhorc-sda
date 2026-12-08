@@ -28,6 +28,7 @@ import path from "path";
 import LocalState from "./LocalState";
 import BrowserSettingsStorage from "../../newStorage/BrowserSettingsStorage";
 import { effectiveStartLinks, launchExtensionPaths } from "../../Browser/browserSettings";
+import { noteBrowserVersion } from "../../Browser/browserVersion";
 import { ProxyGeo, localeForCountry, acceptLanguageFor } from "../Functions/getProxyGeo";
 import resolveBrowserPath from "./resolveBrowserPath";
 import { ensureSecureDnsOff, writeLocalState } from "./secureDnsPref";
@@ -555,6 +556,10 @@ export default class Chrome {
         // приложение может занять или закрыть: открытые позже — чужие (пользователя, расширения).
         const startupTargets = new Set<Target>(launchedBrowser.targets());
         this.browser = launchedBrowser;
+        // SDA-29: под эту версию сервер Chrome Web Store подбирает расширения. Не ждём ответа.
+        if (typeof launchedBrowser.version === "function") {
+          launchedBrowser.version().then(noteBrowserVersion, () => undefined);
+        }
 
         this.workStatus = "working";
         application.sendToMain(SteamAccountChannels.GET_BROWSER_STARTUS, {

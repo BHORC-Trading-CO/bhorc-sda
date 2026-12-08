@@ -3,6 +3,11 @@
 All notable changes to BHORC SDA. Versions follow the installers published on
 [GitHub Releases](https://github.com/BHORC-Trading-CO/bhorc-sda/releases).
 
+## Unreleased
+
+### Added
+- Browser page: an extension can be installed from a Chrome Web Store link. SDA downloads it from Google, checks its signature and keeps the store ID; installing the same link again updates it, and removing it from the list deletes the downloaded copy. Extensions whose name is translated now show that name instead of the folder name.
+
 ## 1.2.0 (2026-12-01)
 
 ### Added

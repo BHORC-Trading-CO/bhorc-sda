@@ -20,6 +20,8 @@ class BrowserSettingsStore {
     /** Последний отказ main; блок страницы, где его показать, тоже говорит main. */
     error: BrowserSettingsError | null;
     isPicking: boolean;
+    /** SDA-29: идёт установка из Chrome Web Store. */
+    isInstalling: boolean;
 
     constructor(root: Store) {
         this.root = root;
@@ -29,11 +31,13 @@ class BrowserSettingsStore {
         this.restoreTabs = false;
         this.error = null;
         this.isPicking = false;
+        this.isInstalling = false;
 
         makeAutoObservable(this, { root: false });
 
         window.Main.browser.onGet((event, settings) => this.apply(settings));
         window.Main.browser.onError((event, error) => this.setError(error));
+        window.Main.browser.onInstallDone(() => this.setInstalling(false));
         this.load();
     }
 
@@ -107,6 +111,17 @@ class BrowserSettingsStore {
         this.error = null;
         this.isPicking = true;
         window.Main.browser.pickExtension();
+    }
+
+    /** Ссылку проверяет и расширение качает main; ответ — список и, при отказе, текст ошибки. */
+    installExtension(link: string) {
+        this.error = null;
+        this.isInstalling = true;
+        window.Main.browser.installExtension(link);
+    }
+
+    setInstalling(isInstalling: boolean) {
+        this.isInstalling = isInstalling;
     }
 
     errorFor(section: BrowserSettingsSection) {

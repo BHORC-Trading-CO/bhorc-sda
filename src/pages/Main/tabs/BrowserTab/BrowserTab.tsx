@@ -6,6 +6,7 @@ import "./BrowserTab.css";
 import store from "../../../../store/store";
 import Icon, { IconName } from "../../../../globalComponents/Icon/Icon";
 import { DEFAULT_START_LINK, MAX_START_LINKS, StartLinkError, startLinkError } from "./startLinkValidation";
+import { WebStoreLinkError, webStoreLinkError } from "./webStoreLink";
 
 // Страница Browser (SDA-6): общие для всех аккаунтов стартовые ссылки и распакованные расширения.
 
@@ -247,6 +248,59 @@ const StartLinksCard = observer(() => {
   );
 });
 
+/** SDA-29: установка из Chrome Web Store по ссылке. Качает и проверяет main, страница только ждёт ответа. */
+const WebStoreInstallForm = observer(() => {
+  const { t } = useTranslation();
+  const { isInstalling } = store.browserSettings;
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<WebStoreLinkError | null>(null);
+
+  const install = (event: FormEvent) => {
+    event.preventDefault();
+    if (isInstalling) return;
+    const value = draft.trim();
+    const problem = webStoreLinkError(value);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    store.browserSettings.installExtension(value);
+    setDraft("");
+    setError(null);
+  };
+
+  return (
+    <>
+      <form className="browser-add" onSubmit={install} noValidate>
+        <input
+          className="browser-input"
+          value={draft}
+          placeholder="https://chromewebstore.google.com/detail/…"
+          spellCheck={false}
+          aria-label={t("browser.extensions.store.label")}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "browser-store-error" : undefined}
+          disabled={isInstalling}
+          data-testid="browser-store-input"
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setError(null);
+          }}
+        />
+        <button type="submit" className="browser-button browser-button--accent sda-sweep" disabled={isInstalling} data-testid="browser-store-install">
+          <Icon name="download" size={14} motion="pop" />
+          {isInstalling ? t("browser.extensions.store.installing") : t("browser.extensions.store.install")}
+        </button>
+      </form>
+      {error ? (
+        <p className="browser-field-error" id="browser-store-error" role="alert">
+          {t(`browser.extensions.store.errors.${error}`)}
+        </p>
+      ) : null}
+    </>
+  );
+});
+
 const ExtensionsCard = observer(() => {
   const { t } = useTranslation();
   const { extensions, isPicking } = store.browserSettings;
@@ -285,6 +339,7 @@ const ExtensionsCard = observer(() => {
         <p className="browser-note__text">{t("browser.extensions.warning")}</p>
       </div>
       <p className="browser-card__hint">{t("browser.extensions.hint")}</p>
+      <WebStoreInstallForm />
       {extensions.length ? (
         <ul className="browser-list">
           {extensions.map((extension) => (
@@ -300,7 +355,13 @@ const ExtensionsCard = observer(() => {
               <span className="browser-extension__state" aria-hidden="true">
                 {extension.enabled ? t("browser.extensions.on") : t("browser.extensions.off")}
               </span>
-              <span className="browser-extension__icon" aria-hidden="true"><Icon name="puzzle" /></span>
+              <span className="browser-extension__icon" aria-hidden="true">
+                {extension.icon ? (
+                  <img className="browser-extension__logo" src={extension.icon} alt="" draggable={false} />
+                ) : (
+                  <Icon name="puzzle" />
+                )}
+              </span>
               <div className="browser-extension__info">
                 <div className="browser-extension__title">
                   <span className="browser-extension__name" title={extension.name}>{extension.name}</span>

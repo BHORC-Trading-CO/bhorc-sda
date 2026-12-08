@@ -23,6 +23,8 @@ export interface BrowserExtensionView extends BrowserExtensionSetting {
     name: string;
     version: string;
     status: BrowserExtensionStatus;
+    /** SDA-29: иконка из manifest.json как data URL (PNG/JPEG/GIF/WebP); нет — значок-заглушка. */
+    icon?: string;
 }
 
 /** Блок страницы, к которому относится отказ main: стартовые ссылки или расширения. */
@@ -32,6 +34,11 @@ export type BrowserSettingsSection = "links" | "extensions";
 export interface BrowserSettingsError {
     section: BrowserSettingsSection;
     message: string;
+}
+
+/** SDA-29: установка из Chrome Web Store закончилась; ok — расширение в списке. */
+export interface BrowserInstallResult {
+    ok: boolean;
 }
 
 export interface BrowserSettingsView {
