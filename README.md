@@ -21,7 +21,7 @@ An open-source desktop app for running many Steam accounts from one window: Stea
 ## Why this one
 
 - **Your address stays yours.** An account with a proxy never falls back to a direct connection, the windows of the built app cannot reach the network at all, and DNS-over-HTTPS is turned off because it would bypass a proxy. See [Privacy](#privacy).
-- **Nothing phones home.** No telemetry, analytics, crash reports, licence or update checks. The app does not talk to any server of ours.
+- **You choose when SDA checks for updates.** Automatic checks require your consent. There is no telemetry, analytics, crash reporting or licence check.
 - **Open code under MIT.** The rules on this page are in the source, with tests next to those a test can prove.
 - **Built for a farm, not for one account:** groups, bulk proxy import, one click to refresh sessions, a table you can sort and trim to the columns you need.
 
@@ -47,12 +47,23 @@ The builds are not code-signed, so the system may warn on first start:
 
 Compare the SHA-256 sum of the file with the one published next to it before you run it.
 
+## Updating SDA
+
+**Using 1.1.0 or 1.2.0?** Install a release that includes the updater manually once. Install over the existing Windows copy or replace the Mac app in Applications. Keep your data folder in place.
+
+On first launch choose **Enable** for automatic checks and downloads, or **No thanks**. You can change this later in **Settings → SDA updates**. **Check now** performs a single check and downloads any newer stable release, even if the automatic switch is off.
+
+When the download is verified, read **What’s new** and select **Restart and update**. SDA reopens with your existing accounts and settings. Finish any pending confirmations first. **Install on quit** waits until you actually exit and leaves SDA closed. Hiding the window in the tray keeps SDA running. You can cancel a scheduled install in Settings.
+
+The updater checks a signed release manifest and verifies the downloaded file again before installation. If verification fails, the current version stays in place. The update signature is separate from Windows and Apple code signing. [Release setup and checks](docs/updates.md) are for maintainers.
+
 ## Privacy
 
-BHORC SDA does not talk to any server of ours and does not collect your data: there is no telemetry, analytics, crash reporting, licence check or update check in the code.
+BHORC SDA does not collect telemetry, analytics or crash reports and does not contact a BHORC server for updates.
 
 What the app does send, and where:
 
+- With automatic updates enabled, the main process contacts GitHub at startup and every six hours, including in the tray. With the switch off, only **Check now** starts an update request. These direct HTTPS requests go to `api.github.com`, `github.com` and GitHub release storage. GitHub sees your IP address, the SDA user agent and the requested release files, including the target platform. SDA sends no Steam data, account cookies, proxy credentials or device identifier. Turn the switch off to cancel an automatic download and discard any pending update.
 - Requests to Steam for an account with a proxy go through that proxy. An account whose linked proxy is missing stays offline. An account you set to "No proxy" connects from your own address.
 - To give an account's browser the time zone and language of its proxy, the app asks [ipwho.is](https://ipwho.is/) where the proxy is. The app makes the request itself before the browser starts, through that proxy, and it carries nothing about your accounts. The answer is saved, so normally it is asked once per proxy; a failed lookup is repeated on the next browser start, and changing the proxy's address clears the saved answer.
 - Account browsers load the start pages you set and whatever you open in them, through the account's proxy when it has one.
@@ -82,7 +93,7 @@ Beta. See [CHANGELOG.md](CHANGELOG.md) for what changed and for the known limits
 
 ## Build from source
 
-Use Node.js 20 or 22 (CI builds with 20). On macOS, install Python 3.11 and set `PYTHON=python3.11` for node-gyp before installing dependencies or building:
+Use Node.js 20 or 22 (CI builds with 20). On macOS, install the Xcode Command Line Tools for the app swap helper, install Python 3.11 and set `PYTHON=python3.11` for node-gyp before installing dependencies or building:
 
 ```sh
 export PYTHON=python3.11
@@ -103,6 +114,8 @@ npm run verify:package
 ```
 
 Packaged app is under `out/BHORC SDA-<platform>-<arch>/`, installers and archives from `npm run make` under `out/make/`. On macOS the bundle is `BHORC SDA.app`. Forge copies external modules into the packaged app through the `packageAfterPrune` hook; the module list is in `webpack/externals.js`.
+
+Local builds without a verification key show updates as disabled. See [the update guide](docs/updates.md) for signing and testing.
 
 On arm64 macOS, the first account-browser start downloads native Chromium. Later starts reuse the cached download.
 

@@ -3,9 +3,12 @@
 All notable changes to BHORC SDA. Versions follow the installers published on
 [GitHub Releases](https://github.com/BHORC-Trading-CO/bhorc-sda/releases).
 
-## Unreleased
+## 1.3.0 (2026-12-12)
+
+**Coming from 1.1.0 or 1.2.0?** Install 1.3.0 manually once. On Windows run the `windows-x64-Setup.exe` installer. On Apple Silicon replace the app in Applications with the one from the `macos-arm64.zip` archive. Keep your data folder. The other files under Assets support automatic updates and verification.
 
 ### Added
+- In-app updates for installed Windows x64 and Apple Silicon builds. Choose whether SDA checks GitHub and downloads new stable versions automatically, or use **Settings → SDA updates → Check now**. After verification, choose **Restart and update** or **Install on quit**.
 - Browser page: an extension can be installed from a Chrome Web Store link. SDA downloads it from Google, checks its signature and keeps the store ID; installing the same link again updates it, and removing it from the list deletes the downloaded copy. Extensions whose name is translated now show that name instead of the folder name.
 
 ## 1.2.0 (2026-12-01)

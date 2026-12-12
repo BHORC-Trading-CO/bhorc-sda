@@ -35,12 +35,15 @@ describe("startup order", () => {
     it("uninstall is handled first in firstStage, before the lock, the hooks and the windows", () => {
         const source = fs.readFileSync(path.join(__dirname, "../../application/application.ts"), "utf8");
         const stage = source.slice(source.indexOf("firstStage("));
-        const uninstallAt = stage.indexOf('squirrelMaintenanceEvent(process.platform, process.argv) === "uninstall"');
+        const maintenanceAt = stage.indexOf("const maintenance = squirrelMaintenanceEvent(process.platform, process.argv)");
+        const uninstallAt = stage.indexOf('if (maintenance === "uninstall")');
         const cleanupAt = stage.indexOf("backgroundMode.removeLoginItemForUninstall();");
         const lockAt = stage.indexOf("ensureSingleInstance(");
         const installAt = stage.indexOf("backgroundMode.install(process.argv");
         const readyAt = stage.indexOf('app.on("ready"');
-        expect(uninstallAt).toBeGreaterThan(-1);
+        expect(maintenanceAt).toBeGreaterThan(-1);
+        expect(uninstallAt).toBeGreaterThan(maintenanceAt);
+        expect(stage.slice(maintenanceAt, uninstallAt)).toContain("if (maintenance)");
         expect(cleanupAt).toBeGreaterThan(uninstallAt);
         expect(stage.slice(cleanupAt, lockAt)).toMatch(/app\.quit\(\);\s*return;/);
         expect(lockAt).toBeGreaterThan(cleanupAt);

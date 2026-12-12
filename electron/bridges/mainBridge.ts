@@ -22,6 +22,8 @@ import TableOptions from '../interfaces/TableOptions/TableOptions';
 import WindowsChannels from '../interfaces/IpcChannels/WindowsChannels';
 import BrowserChannels from '../interfaces/IpcChannels/BrowserChannels';
 import BrowserSettingsInterface, { BrowserInstallResult, BrowserSettingsError, BrowserSettingsView } from '../interfaces/Browser/BrowserSettingsInterface';
+import UpdateChannels from '../interfaces/IpcChannels/UpdateChannels';
+import type { UpdateView } from '../interfaces/UpdateView';
 import AppSettingsChannels from '../interfaces/IpcChannels/AppSettingsChannels';
 import GiftOffersChannels from '../interfaces/IpcChannels/GiftOffersChannels';
 import { GiftOffersError, GiftOffersPatch, GiftOffersView } from '../interfaces/GiftOffers/GiftOffersInterface';
@@ -387,6 +389,16 @@ const mainApi = {
   browser,
   /** Методы для настроек приложения: трей и автозапуск */
   appSettings,
+  updates: {
+    get: () => ipcRenderer.send(UpdateChannels.VIEW),
+    setAutomatic: (value: boolean) => ipcRenderer.send(UpdateChannels.AUTOMATIC, value),
+    check: () => ipcRenderer.send(UpdateChannels.CHECK),
+    install: () => ipcRenderer.send(UpdateChannels.INSTALL),
+    defer: (value: boolean) => ipcRenderer.send(UpdateChannels.DEFER, value),
+    onChange: (listener: (view: UpdateView) => void) => {
+      ipcRenderer.on(UpdateChannels.VIEW, (_event, view: UpdateView) => listener(view));
+    },
+  },
   /** Методы для подарочных обменов */
   giftOffers,
   /**Методы для подключения гуарда */

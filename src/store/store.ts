@@ -1,3 +1,4 @@
+import type { UpdateView } from '../../electron/interfaces/UpdateView';
 import { makeAutoObservable } from 'mobx';
 import ProxiesTableStore from './ProxiesTableStore/ProxiesTableStore';
 import WindowStore from './WindowStore';
@@ -18,6 +19,11 @@ export class Store {
     browserSettings: BrowserSettingsStore;
     appSettings: AppSettingsStore;
     giftOffers: GiftOffersStore;
+    update: UpdateView | null = null;
+
+    setUpdate(view: UpdateView) {
+        this.update = view;
+    }
 
     constructor() {
         this.steamAccountsTable = new SteamAccountsTableStore(this);
@@ -29,6 +35,8 @@ export class Store {
         this.appSettings = new AppSettingsStore(this);
         this.giftOffers = new GiftOffersStore(this);
         makeAutoObservable(this);
+        window.Main.updates.onChange(view => this.setUpdate(view));
+        window.Main.updates.get();
 
         //ЭТА ФУНКЦИЯ ПОКА ЧТО ЗАЛОЧЕНА
         window.Main.window.onGetSecretKey(() => {

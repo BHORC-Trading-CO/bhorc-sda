@@ -108,8 +108,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      - name: Make installers
-        run: npm run make
+      - name: Make installers with the pinned verification key
+        shell: bash
+        run: |
+          SDA_UPDATE_PUBLIC_KEY="$(node scripts/signUpdate.js public-key)"
+          export SDA_UPDATE_PUBLIC_KEY
+          npm run make
 
       - name: Verify packaged app
         run: npm run verify:package
@@ -117,6 +121,12 @@ jobs:
       - name: Browser smoke test
         if: runner.os == 'Windows'
         run: node scripts/smokePackagedBrowser.js
+
+      - name: Verify installed Windows update and relaunch
+        if: runner.os == 'Windows'
+        env:
+          SDA_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: node scripts/smokeSquirrelUpdate.js
 
       # Контрольные суммы рядом с файлами: по ним скачавший может сверить, что получил то же,
       # что собрал CI.
@@ -126,6 +136,8 @@ jobs:
           mkdir release-files
           if [ "$RUNNER_OS" = "Windows" ]; then
             cp out/make/squirrel.windows/x64/*Setup.exe "release-files/BHORC-SDA-${RELEASE_TAG}-windows-x64-Setup.exe"
+            cp out/make/squirrel.windows/x64/RELEASES release-files/
+            cp out/make/squirrel.windows/x64/*-full.nupkg release-files/
           else
             cp out/make/zip/darwin/arm64/*.zip "release-files/BHORC-SDA-${RELEASE_TAG}-macos-arm64.zip"
           fi
@@ -174,6 +186,8 @@ jobs:
           grep -q '[^[:space:]]' notes.md
           cat notes.md
 
+      # The maintainer verifies the draft files, signs them locally and
+      # attaches sda-update.json before publication. See docs/updates.md.
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
