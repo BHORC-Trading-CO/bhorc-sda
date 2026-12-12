@@ -8,6 +8,7 @@ const app = Object.assign(new EventEmitter(), {
   quit: () => {},
   requestSingleInstanceLock: () => true,
   isPackaged: false,
+  getVersion: () => "1.2.0",
   show: jest.fn(),
   focus: jest.fn(),
   getLoginItemSettings: jest.fn(() => ({ openAtLogin: false, openAsHidden: false, wasOpenedAtLogin: false, wasOpenedAsHidden: false, restoreState: false, executableWillLaunchAtLogin: false, launchItems: [] })),

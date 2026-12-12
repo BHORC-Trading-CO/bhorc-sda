@@ -137,3 +137,26 @@ describe("gift trade offers card (SDA-48)", () => {
         expect(html).not.toContain("settings-gift-senders");
     });
 });
+
+describe("SDA updates", () => {
+    const mockStore = require("../../../../src/store/store").default;
+    afterEach(() => { delete mockStore.update; });
+
+    it("shows a manual check and version even when automatic checks are off", () => {
+        mockStore.update = { version: "2.0.0", state: "idle", automatic: false };
+        const html = render("win32", {});
+        expect(html).toContain("v2.0.0");
+        expect(html).toContain("updates.check");
+        expect(switchOf(html, "update-automatic")).toContain('aria-checked="false"');
+        expect(html).not.toContain("updates.install");
+    });
+    it("shows the actions only for a verified package and renders notes as text", () => {
+        mockStore.update = { version: "2.0.0", state: "ready", automatic: true, notes: "<b>Feature</b>" };
+        const html = render("darwin", {});
+        expect(html).toContain("updates.install");
+        expect(html).toContain("updates.defer");
+        expect(html).toContain("&lt;b&gt;Feature&lt;/b&gt;");
+        mockStore.update = { version: "2.0.0", state: "invalid", automatic: true };
+        expect(render("darwin", {})).not.toContain("updates.install");
+    });
+});

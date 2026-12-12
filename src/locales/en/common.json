@@ -643,9 +643,34 @@
       }
     }
   },
+  "updates": {
+    "title": "SDA updates",
+    "ask": "Check for and download SDA updates automatically?",
+    "privacy": "GitHub sees your IP address and receives no account data. You choose when to restart.",
+    "allow": "Enable",
+    "decline": "No thanks",
+    "automatic": "Check for and download updates automatically",
+    "check": "Check now",
+    "checking": "Checking for updates…",
+    "current": "SDA is up to date.",
+    "downloading": "Downloading SDA {{version}} · {{percent}}%",
+    "ready": "SDA {{version}} is ready to install",
+    "notes": "What’s new",
+    "install": "Restart and update",
+    "defer": "Install on quit",
+    "deferred": "SDA {{version}} will be installed when you quit.",
+    "cancel": "Cancel on quit",
+    "installing": "Installing SDA {{version}}…",
+    "unsupported": "In-app updates require an installed Windows x64 or macOS Apple Silicon release.",
+    "unconfigured": "This build has no release verification key. Updates are disabled.",
+    "failed": "Could not get the update. Check your connection and free space, then try again.",
+    "invalid": "The update did not pass verification. Nothing was installed.",
+    "installFailed": "Could not finish the update. Reopen SDA and check the version in Settings.",
+    "saveFailed": "Could not save your update preference."
+  },
   "settings": {
     "title": "Settings",
-    "subtitle": "How SDA keeps running in the background, starts with the computer and handles trade offers. Changes are saved right away.",
+    "subtitle": "Updates, background activity and trade offers. Changes are saved right away.",
     "background": {
       "title": "Background and startup",
       "closeToTray": {

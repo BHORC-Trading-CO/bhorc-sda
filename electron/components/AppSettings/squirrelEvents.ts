@@ -1,8 +1,7 @@
 // Squirrel.Windows maintenance hooks (maker-squirrel in forge.config.js). Squirrel runs the app
 // with one of these switches during install, update and uninstall and expects it to exit quickly.
-// The app has never handled them; for SDA-36 only --squirrel-uninstall is handled (it removes the
-// login item this feature adds). In the other maintenance launches the background mode stays off:
-// no tray icon, no close interception, no login-item writes.
+// Every maintenance run exits before taking the instance lock or opening a window.
+// Uninstall also removes the startup entry previously created by SDA.
 //
 // --squirrel-firstrun is deliberately not here: it is the ordinary first start after an install,
 // the one the user sees and where they may turn launch at login on.

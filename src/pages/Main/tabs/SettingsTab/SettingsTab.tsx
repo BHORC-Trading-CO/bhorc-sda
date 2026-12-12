@@ -6,6 +6,7 @@ import "../BrowserTab/BrowserTab.css";
 import "./SettingsTab.css";
 import store from "../../../../store/store";
 import Icon from "../../../../globalComponents/Icon/Icon";
+import { UpdateCard } from "./Updates";
 import { Switch } from "../BrowserTab/BrowserTab";
 import type { GiftScope, GiftSenderMode } from "../../../../../electron/interfaces/GiftOffers/GiftOffersInterface";
 
@@ -318,6 +319,7 @@ const SettingsTab: FC = observer(() => {
       <div className="browser-tab__body">
         {store.appSettings.isLoaded ? (
           <div className="browser-tab__grid">
+            <UpdateCard />
             <BackgroundCard />
             <TradeOffersCard />
           </div>

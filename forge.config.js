@@ -1,3 +1,5 @@
+const path = require("path");
+const { execFileSync } = require("child_process");
 const { copyExternalModules } = require("./webpack/copyExternalModules");
 
 module.exports = {
@@ -22,6 +24,11 @@ module.exports = {
      * prune, будет удалено.
      */
     packageAfterPrune: async (_forgeConfig, buildPath, _electronVersion, platform, arch) => {
+      if (platform === "darwin" && arch === "arm64") {
+        execFileSync("/usr/bin/clang", [
+          "-arch", "arm64", "-Os", path.join(__dirname, "scripts/swap-app.c"), "-o", path.join(buildPath, "swap-app"),
+        ]);
+      }
       const count = copyExternalModules(__dirname, buildPath, { platform, arch });
       console.log(`\nВнешних модулей скопировано в сборку: ${count}`);
     },

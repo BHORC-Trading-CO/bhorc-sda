@@ -1,3 +1,5 @@
+import updateListeners from "./listenersRouters/updateListenersRouter";
+import UpdateChannels from "../../interfaces/IpcChannels/UpdateChannels";
 import Manager from "../Manager/Manager";
 import WindowsManager from "./WindowsManager/WindowsManager";
 import listeners from "./listenersRouters/listenersRouters";
@@ -31,17 +33,18 @@ class Application {
 
     this.object.on('window-all-closed', () => {
       if (process.platform !== 'darwin') {
+        // before-quit may be waiting for an explicitly deferred update.
         app.quit();
-        process.exit(1);
       }
     })
   }
 
   firstStage(cb: () => void) {
-    // Squirrel удаляет приложение (--squirrel-uninstall): убираем наш автозапуск и выходим — без окон,
-    // трея и проверки второго экземпляра (иначе при запущенной копии выход был бы без уборки).
-    if (squirrelMaintenanceEvent(process.platform, process.argv) === "uninstall") {
-      backgroundMode.removeLoginItemForUninstall();
+    // Служебные запуски Squirrel сразу завершаются, без окон и фоновых задач.
+    // При удалении убираем автозапуск до проверки второго экземпляра.
+    const maintenance = squirrelMaintenanceEvent(process.platform, process.argv);
+    if (maintenance) {
+      if (maintenance === "uninstall") backgroundMode.removeLoginItemForUninstall();
       app.quit();
       return;
     }
@@ -99,6 +102,7 @@ class Application {
   secondStage(cb: () => void) {
     Manager.Load();
     listeners();
+    updateListeners(() => this.windowsManager.mainWindow, view => this.sendToMain(UpdateChannels.VIEW, view));
     // SDA-48: если настройка включена, фоновый обход подарочных обменов начинается с запуском
     giftAutoAccept.sync();
     cb();
