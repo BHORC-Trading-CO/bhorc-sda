@@ -1,9 +1,9 @@
 // Стартовые ссылки и расширения со страницы Browser (SDA-6) в Chrome: флаги запуска,
 // опции puppeteer.launch и порядок вкладок. Браузер не запускается: puppeteer замокан.
-const mockSettings = { current: { startLinks: [] as string[], extensions: [] as { path: string; enabled: boolean }[], restoreTabs: false } };
+const mockSettings = { current: { startLinks: [] as string[], extensions: [] as { path: string; enabled: boolean }[], restoreTabs: false }, removed: [] as string[] };
 jest.mock("../../../newStorage/BrowserSettingsStorage", () => ({
     __esModule: true,
-    default: { Get: () => mockSettings.current, Save: jest.fn() },
+    default: { Get: () => mockSettings.current, Save: jest.fn(), GetRemovedStoreExtensions: () => mockSettings.removed },
 }));
 jest.mock("../resolveBrowserPath", () => ({ __esModule: true, default: jest.fn(async () => "/fake/chromium") }));
 // Настройку профиля (SDA-26) здесь не пишем: у теста нет своей папки профиля, файл лёг бы в репозиторий.
@@ -63,7 +63,7 @@ describe("generateChromeFlags — расширения", () => {
     it("одно включённое", () => {
         const a = extensionDir("a");
         mockSettings.current.extensions = [{ path: a, enabled: true }];
-        expect(extensionFlags(makeChrome().generateChromeFlags())).toEqual([`--disable-extensions-except=${a}`, `--load-extension=${a}`]);
+        expect(extensionFlags(makeChrome().generateChromeFlags())).toEqual([`--load-extension=${a}`]);
     });
 
     it("два включённых по порядку, выключенное не попадает", () => {
@@ -75,10 +75,7 @@ describe("generateChromeFlags — расширения", () => {
             { path: off, enabled: false },
             { path: b, enabled: true },
         ];
-        expect(extensionFlags(makeChrome().generateChromeFlags())).toEqual([
-            `--disable-extensions-except=${a},${b}`,
-            `--load-extension=${a},${b}`,
-        ]);
+        expect(extensionFlags(makeChrome().generateChromeFlags())).toEqual([`--load-extension=${a},${b}`]);
     });
 
     it("удалённая или сломанная папка пропускается с записью в лог, остальное грузится", () => {
@@ -90,7 +87,7 @@ describe("generateChromeFlags — расширения", () => {
             { path: broken, enabled: true },
             { path: a, enabled: true },
         ];
-        expect(extensionFlags(makeChrome().generateChromeFlags())).toEqual([`--disable-extensions-except=${a}`, `--load-extension=${a}`]);
+        expect(extensionFlags(makeChrome().generateChromeFlags())).toEqual([`--load-extension=${a}`]);
         expect(log).toHaveBeenCalledWith(expect.stringContaining(gone));
         expect(log).toHaveBeenCalledWith(expect.stringContaining(broken));
     });
@@ -281,7 +278,57 @@ describe("Chrome.start — стартовые ссылки и опции зап�
         await startAndSettle(makeChrome(), 1);
         const options = puppeteer.launch.mock.calls[0][0];
         expect(options.ignoreDefaultArgs).toEqual(["--disable-extensions"]);
-        expect(options.args).toEqual(expect.arrayContaining([`--load-extension=${a}`, `--disable-extensions-except=${a}`]));
+        expect(options.args).toContain(`--load-extension=${a}`);
+        // Иначе расширения из магазина, стоящие в профиле, были бы отключены.
+        expect(options.args.some((arg: string) => arg.startsWith("--disable-extensions-except"))).toBe(false);
+    });
+
+    describe("расширение из Chrome Web Store", () => {
+        const { app } = require("electron");
+        const { STORE_API_PAGE, STORE_AUTO_CONFIRM_FLAG } = require("../../../Browser/storeExtensionSync");
+        const id = "a".repeat(32);
+        let dir: string;
+        beforeEach(() => {
+            // userData — временная папка: в ней browser_extensions/<id>, как после установки по ссылке.
+            const userData = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "sda-chrome-userdata-")));
+            tempDirs.push(userData);
+            (app.getPath as jest.Mock).mockReturnValue(userData);
+            dir = path.join(userData, "browser_extensions", id);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Store", version: "1.0" }));
+            mockSettings.removed = [];
+        });
+        afterEach(() => (app.getPath as jest.Mock).mockImplementation(() => process.cwd()));
+
+        it("не грузится из папки: браузер получает флаг автоподтверждения, вкладка сначала идёт в магазин, потом на стартовую", async () => {
+            mockSettings.current.extensions = [{ path: dir, enabled: true }];
+            await startAndSettle(makeChrome(), 2);
+            const options = puppeteer.launch.mock.calls[0][0];
+            expect(options.args.some((arg: string) => arg.startsWith("--load-extension="))).toBe(false);
+            expect(options.args).toContain(STORE_AUTO_CONFIRM_FLAG);
+            expect(options.ignoreDefaultArgs).toEqual(["--disable-extensions"]);
+            // У поддельной вкладки нет evaluate: установка не удалась — запуск всё равно дошёл до стартовой.
+            expect(gotoOrder).toEqual([STORE_API_PAGE, DEFAULT_START_LINK]);
+            expect(log).toHaveBeenCalledWith(expect.stringContaining("не синхронизированы"));
+        });
+
+        it("уже стоит в профиле — ни флага, ни похода в магазин; расширения в браузере включены", async () => {
+            mockSettings.current.extensions = [{ path: dir, enabled: true }];
+            jest.spyOn(fsp, "readFile").mockResolvedValue(JSON.stringify({ extensions: { settings: { [id]: { location: 1, path: `${id}/1.0_0`, disable_reasons: [] } } } }) as any);
+            await startAndSettle(makeChrome(), 1);
+            const options = puppeteer.launch.mock.calls[0][0];
+            expect(options.args).not.toContain(STORE_AUTO_CONFIRM_FLAG);
+            expect(options.ignoreDefaultArgs).toEqual(["--disable-extensions"]);
+            expect(gotoOrder).toEqual([DEFAULT_START_LINK]);
+        });
+
+        it("убрано со страницы Browser, но стоит в профиле — запуск идёт в магазин удалять", async () => {
+            mockSettings.removed = [id];
+            jest.spyOn(fsp, "readFile").mockResolvedValue(JSON.stringify({ extensions: { settings: { [id]: { location: 1, path: `${id}/1.0_0` } } } }) as any);
+            await startAndSettle(makeChrome(), 2);
+            expect(puppeteer.launch.mock.calls[0][0].args).toContain(STORE_AUTO_CONFIRM_FLAG);
+            expect(gotoOrder).toEqual([STORE_API_PAGE, DEFAULT_START_LINK]);
+        });
     });
 });
 

@@ -622,7 +622,7 @@
       "add": "Add folder",
       "picking": "Choosing a folder…",
       "warning": "Extensions run inside every account's browser and can read its Steam session. Add only extensions you trust.",
-      "hint": "Paste a Chrome Web Store extension link, or choose an unpacked extension folder with manifest.json. Packed .crx files are not supported: unpack the file first, then choose the folder.",
+      "hint": "Paste a Chrome Web Store extension link, or choose an unpacked extension folder with manifest.json. Packed .crx files are not supported: unpack the file first, then choose the folder. Store extensions are installed from the Chrome Web Store into each account's browser the next time it starts.",
       "empty": "No extensions. Accounts' browsers start without them.",
       "toggle": "Load {{name}} in browsers",
       "on": "On",

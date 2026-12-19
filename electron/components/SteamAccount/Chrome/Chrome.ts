@@ -29,6 +29,11 @@ import LocalState from "./LocalState";
 import BrowserSettingsStorage from "../../newStorage/BrowserSettingsStorage";
 import { effectiveStartLinks, launchExtensionPaths } from "../../Browser/browserSettings";
 import { noteBrowserVersion } from "../../Browser/browserVersion";
+import { WEBSTORE_DIR_NAME } from "../../Browser/webStoreExtension";
+import {
+  hasStoreActions, isStoreExtension, planStoreExtensions, readProfileStoreExtensions,
+  STORE_AUTO_CONFIRM_FLAG, StoreExtensionsWanted, syncStoreExtensions, wantedStoreExtensions,
+} from "../../Browser/storeExtensionSync";
 import { ProxyGeo, localeForCountry, acceptLanguageFor } from "../Functions/getProxyGeo";
 import resolveBrowserPath from "./resolveBrowserPath";
 import { ensureSecureDnsOff, writeLocalState } from "./secureDnsPref";
@@ -46,6 +51,8 @@ export const BROWSER_CLOSE_TIMEOUT_MS = 3000;
 export const BROWSER_SHUTDOWN_MS = 10000;
 /** Сколько ждать аватар при создании профиля: он не должен держать запуск браузера. */
 export const AVATAR_TIMEOUT_MS = 10000;
+/** Сколько запуск ждёт установку расширений из Chrome Web Store в профиль, прежде чем открыть страницы. */
+export const STORE_SYNC_TIMEOUT_MS = 180000;
 /**
  * SDA-33: сколько ждать вкладки прошлого сеанса после запуска (Chromium открывает их не сразу)
  * и как часто проверять. Ждём, только если сеанс есть на диске; обычно ожидание кончается, как
@@ -529,16 +536,25 @@ export default class Chrome {
         assertCurrent();
         // То же значение настройки, что и для подготовки профиля. Не previousTabsMayReturn: в запасном
         // режиме (папки сеанса не удалось убрать) Chromium не просим восстанавливать.
-        const args = this.generateChromeFlags(restoreTabs);
+        // Расширения из Chrome Web Store ставит в профиль сам магазин (storeExtensionSync). По файлам
+        // профиля решаем, есть ли что делать: только тогда браузер получает флаг автоподтверждения.
+        const storeRoot = this.storeExtensionsRoot();
+        const wantedStore = wantedStoreExtensions(
+          BrowserSettingsStorage.Get().extensions, BrowserSettingsStorage.GetRemovedStoreExtensions(), storeRoot
+        );
+        const storeSync = wantedStore.on.length + wantedStore.off.length + wantedStore.remove.length > 0
+          && hasStoreActions(planStoreExtensions(wantedStore, await readProfileStoreExtensions(this.profileDir)));
+        assertCurrent();
+        const args = this.generateChromeFlags(restoreTabs, storeSync);
         const launch = Promise.resolve(puppeteer.launch({
           userDataDir: this.profileDir,
           headless: false,
           executablePath,
           args,
           // С расширениями (SDA-6) убираем дефолтный флаг puppeteer --disable-extensions, иначе
-          // --load-extension не сработает. Stealth (evasion defaultArgs) тоже его убирает, но
-          // на плагин не полагаемся.
-          ...(args.some((arg) => arg.startsWith("--load-extension="))
+          // не сработают ни --load-extension, ни расширения из магазина, стоящие в профиле. Stealth
+          // (evasion defaultArgs) тоже его убирает, но на плагин не полагаемся.
+          ...(args.some((arg) => arg.startsWith("--load-extension=")) || storeSync || wantedStore.on.length
             ? { ignoreDefaultArgs: ["--disable-extensions"] }
             : {}),
         }));
@@ -651,6 +667,12 @@ export default class Chrome {
         }
         if (this.params.useSteamCookies) await this.addSteamCookies(webCookies);
         assertCurrent();
+        // До стартовых страниц: расширение, поставленное позже, на уже открытых страницах не работает
+        // до перезагрузки. Неудача запуск не роняет.
+        if (storeSync) {
+          await this.syncStoreExtensions(launchedBrowser, openStartPages ? page : null, wantedStore);
+          assertCurrent();
+        }
         // Восстановленные вкладки начали грузиться раньше, чем мы их настроили: без пароля прокси
         // (407), с настоящими navigator-значениями и без свежих cookie. Перезагружаем, загрузку не ждём.
         for (const tab of restoredTabs) {
@@ -696,7 +718,39 @@ export default class Chrome {
       }
     });
   }
-  generateChromeFlags(restoreLastSession = false) {
+  /** userData/browser_extensions: папки расширений, поставленных ссылкой на Chrome Web Store. */
+  private storeExtensionsRoot(): string {
+    return path.join(app.getPath("userData"), WEBSTORE_DIR_NAME);
+  }
+  /**
+   * Ставит, включает, выключает и удаляет в профиле расширения из Chrome Web Store по настройкам
+   * страницы Browser. Вкладка — первая стартовая (она ещё пустая) или, если вернулись вкладки
+   * прошлого сеанса, отдельная, которая потом закрывается. Ждём не дольше STORE_SYNC_TIMEOUT_MS;
+   * ошибки только в лог: браузер уже открыт, следующий запуск попробует снова.
+   */
+  private async syncStoreExtensions(browser: Browser, startPage: Page | null, wanted: StoreExtensionsWanted): Promise<void> {
+    let ownTab: Page | null = null;
+    try {
+      const work = (async () => {
+        let tab = startPage;
+        if (!tab) {
+          tab = ownTab = await browser.newPage();
+          await this.prepareTab(tab);
+        }
+        return syncStoreExtensions(tab as any, wanted);
+      })();
+      const problems = await withDeadline(work, STORE_SYNC_TIMEOUT_MS, () =>
+        new Error(`not finished in ${STORE_SYNC_TIMEOUT_MS / 1000} s`)
+      );
+      work.catch(() => undefined);
+      for (const problem of problems) console.log(`${this.params.id} - расширение из Chrome Web Store: ${problem}`);
+    } catch (err) {
+      console.log(`${this.params.id} - расширения из Chrome Web Store не синхронизированы: ${err}`);
+    } finally {
+      if (ownTab) (ownTab as Page).close().catch(() => undefined);
+    }
+  }
+  generateChromeFlags(restoreLastSession = false, storeSync = false) {
     const args: string[] = [];
     //args.push(`--user-data-dir=${this.profileDir}`);
     //args.push('--app=https://www.google.com/');
@@ -730,12 +784,16 @@ export default class Chrome {
     if (this.proxy) args.push(`--proxy-server=${this.proxy?.server}`);
     console.log(args);
     // Распакованные расширения со страницы Browser (SDA-6): включённые, папка которых проходит
-    // проверку сейчас. Пропущенные пишутся в лог, запуск не падает.
-    const extensionPaths = launchExtensionPaths(BrowserSettingsStorage.Get().extensions);
-    if (extensionPaths.length) {
-      args.push(`--disable-extensions-except=${extensionPaths.join(",")}`);
-      args.push(`--load-extension=${extensionPaths.join(",")}`);
-    }
+    // проверку сейчас. Пропущенные пишутся в лог, запуск не падает. Расширения из Chrome Web Store
+    // сюда не идут: они стоят в профиле. Поэтому же нет --disable-extensions-except: он оставил бы
+    // только перечисленные папки и отключил всё, что установлено в профиль.
+    const storeRoot = this.storeExtensionsRoot();
+    const extensionPaths = launchExtensionPaths(
+      BrowserSettingsStorage.Get().extensions.filter((extension) => !isStoreExtension(extension, storeRoot))
+    );
+    if (extensionPaths.length) args.push(`--load-extension=${extensionPaths.join(",")}`);
+    // Установка из магазина без нативного диалога подтверждения; только на запуск, где она нужна.
+    if (storeSync) args.push(STORE_AUTO_CONFIRM_FLAG);
     return args;
   }
   /**

@@ -9,6 +9,7 @@ import {
     EXTRACT_TIMEOUT_MS,
     extractZipBuffer,
     installWebStoreExtension,
+    isManagedExtensionDir,
     removeManagedExtensionDirs,
     WEBSTORE_DIR_NAME,
     WebStoreInstallDeps,
@@ -48,7 +49,13 @@ export function browserSettingsSaveListener(event: IpcMainEvent, incoming: unkno
             // SDA-29: убранное из списка расширение из магазина больше не нужно и на диске.
             const kept = new Set(update.settings.extensions.map((extension) => extension.path));
             const removed = current.extensions.map((extension) => extension.path).filter((dir) => !kept.has(dir));
-            if (removed.length) removeManagedExtensionDirs(removed, webStoreRoot());
+            if (removed.length) {
+                // Из профилей аккаунтов его удалит следующий запуск каждого браузера.
+                const root = webStoreRoot();
+                const ids = removed.filter((dir) => isManagedExtensionDir(dir, root)).map((dir) => path.basename(dir));
+                if (ids.length) BrowserSettingsStorage.AddRemovedStoreExtensions(ids);
+                removeManagedExtensionDirs(removed, root);
+            }
         } else replyError(event, update.error);
         replySettings(event);
     } catch (err) {
@@ -105,8 +112,9 @@ let installing = false;
 
 /**
  * SDA-29: ссылка на Chrome Web Store со страницы. Ссылку проверяет и расширение качает main;
- * в список попадает только папка, которую он сам распаковал. По окончании — ответ на тот же
- * канал, чтобы страница сняла состояние «установка».
+ * в список попадает только папка, которую он сам распаковал. Из неё берутся имя, версия и иконка;
+ * в браузеры аккаунтов расширение ставит сам магазин при их запуске (storeExtensionSync).
+ * По окончании — ответ на тот же канал, чтобы страница сняла состояние «установка».
  */
 export async function browserInstallExtensionListener(
     event: IpcMainEvent,
@@ -126,6 +134,7 @@ export async function browserInstallExtensionListener(
         const update = addInstalledExtensionDir(installed.dir, BrowserSettingsStorage.Get());
         if (update.ok) {
             BrowserSettingsStorage.Save(update.settings);
+            BrowserSettingsStorage.ForgetRemovedStoreExtension(installed.id);
             ok = true;
         } else replyError(event, update.error);
     } catch (err) {
