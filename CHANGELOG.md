@@ -3,6 +3,11 @@
 All notable changes to BHORC SDA. Versions follow the installers published on
 [GitHub Releases](https://github.com/BHORC-Trading-CO/bhorc-sda/releases).
 
+## 1.3.1 (2026-12-19)
+
+### Changed
+- Browser page: an extension added from a Chrome Web Store link is now installed into each account's browser by the store itself, the next time that browser starts. It appears in the browser as a store extension, not as an unpacked one, and no confirmation dialog is shown. Turning it off or removing it on the Browser page disables or uninstalls it in every account's browser on its next start. Extensions added from a folder work as before.
+
 ## 1.3.0 (2026-12-12)
 
 **Coming from 1.1.0 or 1.2.0?** Install 1.3.0 manually once. On Windows run the `windows-x64-Setup.exe` installer. On Apple Silicon replace the app in Applications with the one from the `macos-arm64.zip` archive. Keep your data folder. The other files under Assets support automatic updates and verification.
