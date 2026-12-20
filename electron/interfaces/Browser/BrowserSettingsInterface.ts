@@ -25,6 +25,8 @@ export interface BrowserExtensionView extends BrowserExtensionSetting {
     status: BrowserExtensionStatus;
     /** SDA-29: иконка из manifest.json как data URL (PNG/JPEG/GIF/WebP); нет — значок-заглушка. */
     icon?: string;
+    /** Страница в Chrome Web Store — у расширений, добавленных ссылкой; у папок с диска поля нет. */
+    storeUrl?: string;
 }
 
 /** Блок страницы, к которому относится отказ main: стартовые ссылки или расширения. */
