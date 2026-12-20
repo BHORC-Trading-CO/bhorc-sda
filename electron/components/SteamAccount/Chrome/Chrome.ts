@@ -540,11 +540,13 @@ export default class Chrome {
         // режиме (папки сеанса не удалось убрать) Chromium не просим восстанавливать.
         // Копии расширений, которые раньше поставил в профиль сам магазин (storeExtensionSync): по
         // файлам профиля решаем, надо ли что-то включить или выключить. Обычно делать нечего.
+        const wantedStore = wantedStoreExtensions(
+          BrowserSettingsStorage.Get().extensions, BrowserSettingsStorage.GetRemovedStoreExtensions(), this.storeExtensionsRoot()
+        );
+        // Расширений из магазина нет и не было — файлы профиля не читаем.
         const storeActions = planStoreExtensions(
-          wantedStoreExtensions(
-            BrowserSettingsStorage.Get().extensions, BrowserSettingsStorage.GetRemovedStoreExtensions(), this.storeExtensionsRoot()
-          ),
-          await readProfileExtensions(this.profileDir)
+          wantedStore,
+          wantedStore.on.length + wantedStore.off.length ? await readProfileExtensions(this.profileDir) : new Map()
         );
         const storeSync = hasStoreActions(storeActions);
         assertCurrent();

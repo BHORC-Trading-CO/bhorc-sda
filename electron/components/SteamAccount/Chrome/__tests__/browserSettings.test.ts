@@ -298,6 +298,8 @@ describe("Chrome.start — стартовые ссылки и опции зап�
             fs.mkdirSync(dir, { recursive: true });
             fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Store", version: "1.0" }));
             mockSettings.removed = [];
+            // Файлов профиля нет; настоящий диск отвечал бы дольше, чем ждёт startAndSettle.
+            jest.spyOn(fsp, "readFile").mockRejectedValue(new Error("ENOENT"));
         });
         afterEach(() => (app.getPath as jest.Mock).mockImplementation(() => process.cwd()));
 
