@@ -322,6 +322,19 @@ describe("IPC установки из магазина", () => {
         expect(BrowserSettingsStorage.Get().extensions).toEqual(extensions);
     });
 
+    it("выключение автообновления убирает скачанную версию, которая ждала закрытия браузеров", async () => {
+        await browserInstallExtensionListener(makeEvent(), link, deps(root, async () => makeCrx(extensionZip("1.0"))));
+        await browserInstallExtensionListener(makeEvent(), link, { ...deps(root, async () => makeCrx(extensionZip("2.0"))), inUse: () => true });
+        expect(fs.readdirSync(root).sort()).toEqual([`.ready-${EXT_ID}`, EXT_ID]);
+        const event = makeEvent();
+        browserSettingsSaveListener(event, { ...BrowserSettingsStorage.Get(), autoUpdateExtensions: false });
+        expect(fs.readdirSync(root)).toEqual([EXT_ID]);
+        const view = replies(event, BrowserChannels.BROWSER_SETTINGS_GET)[0];
+        expect(view.autoUpdateExtensions).toBe(false);
+        expect(view.extensions[0]).toMatchObject({ version: "1.0" });
+        expect(view.extensions[0]).not.toHaveProperty("update");
+    });
+
     it("обновление: запись остаётся на месте и с прежним вкл/выкл", async () => {
         await browserInstallExtensionListener(makeEvent(), link, deps(root, async () => makeCrx(extensionZip("1.0"))));
         const dir = path.join(root, EXT_ID);

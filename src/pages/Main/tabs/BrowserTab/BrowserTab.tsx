@@ -301,6 +301,24 @@ const WebStoreInstallForm = observer(() => {
   );
 });
 
+/** Автообновление расширений из Chrome Web Store; без них переключатель всё равно виден — он для всех. */
+const AutoUpdateOption = observer(() => {
+  const { t } = useTranslation();
+  return (
+    <div className="browser-option browser-option--top" data-testid="browser-auto-update-extensions">
+      <Switch
+        checked={store.browserSettings.autoUpdateExtensions}
+        label={t("browser.extensions.autoUpdate.label")}
+        onChange={(checked) => store.browserSettings.setAutoUpdateExtensions(checked)}
+      />
+      <div className="browser-option__text">
+        <span className="browser-option__label">{t("browser.extensions.autoUpdate.label")}</span>
+        <p className="browser-option__hint">{t("browser.extensions.autoUpdate.hint")}</p>
+      </div>
+    </div>
+  );
+});
+
 const ExtensionsCard = observer(() => {
   const { t } = useTranslation();
   const { extensions, isPicking } = store.browserSettings;
@@ -333,6 +351,7 @@ const ExtensionsCard = observer(() => {
           {isPicking ? t("browser.extensions.picking") : t("browser.extensions.add")}
         </button>
       </div>
+      <AutoUpdateOption />
       {/* Предупреждение о доверии — жёлтый бейдж: фон yellow-900/50, текст и значок #facc15. */}
       <div className="browser-note" role="note">
         <Icon name="alert" size={16} className="browser-note__mark" />
@@ -366,6 +385,9 @@ const ExtensionsCard = observer(() => {
                 <div className="browser-extension__title">
                   <span className="browser-extension__name" title={extension.name}>{extension.name}</span>
                   {extension.version ? <span className="browser-extension__version">{extension.version}</span> : null}
+                  {extension.bundled ? (
+                    <span className="browser-extension__bundled" data-testid="browser-extension-bundled">{t("browser.extensions.bundled")}</span>
+                  ) : null}
                 </div>
                 {extension.storeUrl ? (
                   // Откроется в системном браузере: новые окна перехватывает navigationGuard.
@@ -387,8 +409,24 @@ const ExtensionsCard = observer(() => {
                 {extension.status !== "ok" ? (
                   <div className="browser-extension__status">{t(`browser.extensions.status.${extension.status}`)}</div>
                 ) : null}
+                {extension.update ? (
+                  <div className="browser-extension__status">
+                    {t(`browser.extensions.update.${extension.update.state}`, { version: extension.update.version })}
+                  </div>
+                ) : null}
               </div>
               <div className="browser-row__actions">
+                {extension.update?.state === "access" && extension.storeUrl ? (
+                  <button
+                    type="button"
+                    className="browser-button"
+                    disabled={store.browserSettings.isInstalling}
+                    data-testid="browser-extension-update"
+                    onClick={() => store.browserSettings.installExtension(extension.storeUrl!)}
+                  >
+                    {t("browser.extensions.update.allow")}
+                  </button>
+                ) : null}
                 <IconButton
                   label={t("browser.extensions.remove", { name: extension.name })}
                   icon="trash"

@@ -123,7 +123,7 @@ const fake = {
 };
 
 function makePage(url = "about:blank"): FakePage {
-    const target = { url: () => url };
+    const target = { url: () => url, type: () => "page", opener: () => undefined };
     const index = fake.pages.length;
     const record = (name: string) => jest.fn(async (...args: any[]) => {
         fake.calls.push(`${index}:${name}`);
@@ -285,7 +285,8 @@ describe("Chrome.start — стартовые ссылки и опции зап�
 
     describe("расширение из Chrome Web Store", () => {
         const { app } = require("electron");
-        const { STORE_API_PAGE, STORE_AUTO_CONFIRM_FLAG } = require("../../../Browser/storeExtensionSync");
+        const { STORE_API_PAGE } = require("../../../Browser/storeExtensionSync");
+        const { EXTENSION_TAB_CLOSE_DELAY_MS } = require("../../../Browser/extensionTabs");
         const id = "a".repeat(32);
         let dir: string;
         beforeEach(() => {
@@ -300,34 +301,62 @@ describe("Chrome.start — стартовые ссылки и опции зап�
         });
         afterEach(() => (app.getPath as jest.Mock).mockImplementation(() => process.cwd()));
 
-        it("не грузится из папки: браузер получает флаг автоподтверждения, вкладка сначала идёт в магазин, потом на стартовую", async () => {
+        const profileHas = (entry: object) => jest.spyOn(fsp, "readFile")
+            .mockResolvedValue(JSON.stringify({ extensions: { settings: { [id]: { path: `${id}/1.0_0`, ...entry } } } }) as any);
+        const loadArg = () => puppeteer.launch.mock.calls[0][0].args.find((arg: string) => arg.startsWith("--load-extension="));
+
+        it("грузится из папки, в магазин запуск не ходит", async () => {
             mockSettings.current.extensions = [{ path: dir, enabled: true }];
+            await startAndSettle(makeChrome(), 1);
+            expect(loadArg()).toBe(`--load-extension=${dir}`);
+            expect(puppeteer.launch.mock.calls[0][0].ignoreDefaultArgs).toEqual(["--disable-extensions"]);
+            expect(gotoOrder).toEqual([DEFAULT_START_LINK]);
+        });
+
+        it("в профиле стоит копия из магазина — всё равно из папки и без похода в магазин", async () => {
+            mockSettings.current.extensions = [{ path: dir, enabled: true }];
+            profileHas({ location: 1, disable_reasons: [] });
+            await startAndSettle(makeChrome(), 1);
+            expect(loadArg()).toBe(`--load-extension=${dir}`);
+            expect(gotoOrder).toEqual([DEFAULT_START_LINK]);
+        });
+
+        it("убрано со страницы Browser, но копия из магазина стоит в профиле — сначала выключается; ошибка запуск не роняет", async () => {
+            mockSettings.removed = [id];
+            profileHas({ location: 1 });
             await startAndSettle(makeChrome(), 2);
-            const options = puppeteer.launch.mock.calls[0][0];
-            expect(options.args.some((arg: string) => arg.startsWith("--load-extension="))).toBe(false);
-            expect(options.args).toContain(STORE_AUTO_CONFIRM_FLAG);
-            expect(options.ignoreDefaultArgs).toEqual(["--disable-extensions"]);
-            // У поддельной вкладки нет evaluate: установка не удалась — запуск всё равно дошёл до стартовой.
+            expect(loadArg()).toBeUndefined();
+            // У поддельной вкладки нет evaluate: выключить не удалось — запуск всё равно дошёл до стартовой.
             expect(gotoOrder).toEqual([STORE_API_PAGE, DEFAULT_START_LINK]);
             expect(log).toHaveBeenCalledWith(expect.stringContaining("не синхронизированы"));
         });
 
-        it("уже стоит в профиле — ни флага, ни похода в магазин; расширения в браузере включены", async () => {
+        it("вкладки расширений сразу после запуска закрываются, без расширений и позже — нет", async () => {
+            const launchAndOpen = async (laterMs: number) => {
+                const browsers: any[] = [];
+                const originalLaunch = puppeteer.launch;
+                puppeteer.launch = jest.fn(async (options: any) => {
+                    const browser = await originalLaunch(options);
+                    browsers.push(browser);
+                    return browser;
+                });
+                const before = gotoOrder.length;
+                await startAndSettle(makeChrome(), before + 1);
+                const onCreated = browsers[0].on.mock.calls.find((call: any[]) => call[0] === "targetcreated")[1];
+                const now = Date.now();
+                const clock = jest.spyOn(Date, "now").mockReturnValue(now + laterMs);
+                const close = jest.fn(async () => undefined);
+                const page = { close, evaluateOnNewDocument: jest.fn(), authenticate: jest.fn(), setExtraHTTPHeaders: jest.fn() };
+                await onCreated({ type: () => "page", url: () => "https://sih.app/welcome", opener: () => undefined, page: async () => page });
+                await new Promise((r) => setTimeout(r, EXTENSION_TAB_CLOSE_DELAY_MS + 50));
+                clock.mockRestore();
+                puppeteer.launch = originalLaunch;
+                return close.mock.calls.length;
+            };
+            expect(await launchAndOpen(0)).toBe(0);
             mockSettings.current.extensions = [{ path: dir, enabled: true }];
-            jest.spyOn(fsp, "readFile").mockResolvedValue(JSON.stringify({ extensions: { settings: { [id]: { location: 1, path: `${id}/1.0_0`, disable_reasons: [] } } } }) as any);
-            await startAndSettle(makeChrome(), 1);
-            const options = puppeteer.launch.mock.calls[0][0];
-            expect(options.args).not.toContain(STORE_AUTO_CONFIRM_FLAG);
-            expect(options.ignoreDefaultArgs).toEqual(["--disable-extensions"]);
-            expect(gotoOrder).toEqual([DEFAULT_START_LINK]);
-        });
-
-        it("убрано со страницы Browser, но стоит в профиле — запуск идёт в магазин удалять", async () => {
-            mockSettings.removed = [id];
-            jest.spyOn(fsp, "readFile").mockResolvedValue(JSON.stringify({ extensions: { settings: { [id]: { location: 1, path: `${id}/1.0_0` } } } }) as any);
-            await startAndSettle(makeChrome(), 2);
-            expect(puppeteer.launch.mock.calls[0][0].args).toContain(STORE_AUTO_CONFIRM_FLAG);
-            expect(gotoOrder).toEqual([STORE_API_PAGE, DEFAULT_START_LINK]);
+            expect(await launchAndOpen(0)).toBe(1);
+            expect(await launchAndOpen(60_000)).toBe(0);
         });
     });
 });

@@ -1,7 +1,7 @@
 import path from "path";
 import { app, BrowserWindow, dialog, IpcMainEvent, OpenDialogOptions } from "electron";
 import BrowserChannels from "../../../interfaces/IpcChannels/BrowserChannels";
-import { BrowserInstallResult, BrowserSettingsError, BrowserSettingsSection } from "../../../interfaces/Browser/BrowserSettingsInterface";
+import { BrowserInstallResult, BrowserSettingsError, BrowserSettingsSection, BrowserSettingsView } from "../../../interfaces/Browser/BrowserSettingsInterface";
 import BrowserSettingsStorage from "../../newStorage/BrowserSettingsStorage";
 import { addExtensionDir, addInstalledExtensionDir, buildBrowserSettingsView, validateSettingsUpdate } from "../browserSettings";
 import {
@@ -16,19 +16,29 @@ import {
     WebStoreInstallError,
     webStorePageUrl,
 } from "../webStoreExtension";
+import { applyFirstRunDefaults, forgetBundledExtension, installDefaultExtension, isBundledExtension } from "../browserDefaults";
 import { storeChromeVersion } from "../browserVersion";
+import {
+    applyIfIdle, discardPendingUpdates, extensionsInUse, pendingUpdate, UPDATE_FIRST_CHECK_MS, UPDATE_INTERVAL_MS, updateStoreExtensions, withStoreLock,
+} from "../extensionUpdates";
+import application from "../../application/application";
 import { t } from "../../../i18n";
 
-function replySettings(event: IpcMainEvent) {
+function settingsView(): BrowserSettingsView {
     const view = buildBrowserSettingsView(BrowserSettingsStorage.Get());
     const root = webStoreRoot();
     // Расширение из магазина страница показывает ссылкой на него, а не служебной папкой в userData.
-    const extensions = view.extensions.map((extension) =>
-        isManagedExtensionDir(extension.path, root)
-            ? { ...extension, storeUrl: webStorePageUrl(path.basename(extension.path)) }
-            : extension
-    );
-    event.reply(BrowserChannels.BROWSER_SETTINGS_GET, { ...view, extensions });
+    const extensions = view.extensions.map((extension) => {
+        if (!isManagedExtensionDir(extension.path, root)) return extension;
+        const id = path.basename(extension.path);
+        const update = pendingUpdate(root, id);
+        return { ...extension, storeUrl: webStorePageUrl(id), ...(update ? { update } : {}), ...(isBundledExtension(id) ? { bundled: true } : {}) };
+    });
+    return { ...view, extensions };
+}
+
+function replySettings(event: IpcMainEvent) {
+    event.reply(BrowserChannels.BROWSER_SETTINGS_GET, settingsView());
 }
 
 function replyError(event: IpcMainEvent, error: BrowserSettingsError) {
@@ -42,6 +52,8 @@ function replyException(event: IpcMainEvent, section: BrowserSettingsSection, er
 
 export function browserSettingsGetListener(event: IpcMainEvent) {
     try {
+        // Браузеры могли закрыться: скачанные версии расширений уже можно ставить.
+        applyIfIdle(webStoreRoot());
         replySettings(event);
     } catch (err) {
         replyException(event, "links", err);
@@ -59,12 +71,15 @@ export function browserSettingsSaveListener(event: IpcMainEvent, incoming: unkno
             const kept = new Set(update.settings.extensions.map((extension) => extension.path));
             const removed = current.extensions.map((extension) => extension.path).filter((dir) => !kept.has(dir));
             if (removed.length) {
-                // Из профилей аккаунтов его удалит следующий запуск каждого браузера.
+                // Копию, которую в профили поставил магазин, выключит следующий запуск каждого браузера.
                 const root = webStoreRoot();
                 const ids = removed.filter((dir) => isManagedExtensionDir(dir, root)).map((dir) => path.basename(dir));
                 if (ids.length) BrowserSettingsStorage.AddRemovedStoreExtensions(ids);
+                forgetBundledExtension(ids);
                 removeManagedExtensionDirs(removed, root);
             }
+            if (current.autoUpdateExtensions && !update.settings.autoUpdateExtensions) discardPendingUpdates(webStoreRoot(), storeExtensionIds());
+            if (!current.autoUpdateExtensions && update.settings.autoUpdateExtensions) checkExtensionUpdatesQuietly();
         } else replyError(event, update.error);
         replySettings(event);
     } catch (err) {
@@ -113,6 +128,7 @@ export function defaultWebStoreDeps(): WebStoreInstallDeps {
         download: (url) => downloadToBuffer(url),
         extract: extractZipBuffer,
         extractTimeoutMs: EXTRACT_TIMEOUT_MS,
+        inUse: extensionsInUse,
     };
 }
 
@@ -122,7 +138,7 @@ let installing = false;
 /**
  * SDA-29: ссылка на Chrome Web Store со страницы. Ссылку проверяет и расширение качает main;
  * в список попадает только папка, которую он сам распаковал. Из неё берутся имя, версия и иконка;
- * в браузеры аккаунтов расширение ставит сам магазин при их запуске (storeExtensionSync).
+ * браузеры аккаунтов грузят расширение из неё же при следующем запуске.
  * По окончании — ответ на тот же канал, чтобы страница сняла состояние «установка».
  */
 export async function browserInstallExtensionListener(
@@ -139,7 +155,7 @@ export async function browserInstallExtensionListener(
     installing = true;
     let ok = false;
     try {
-        const installed = await installWebStoreExtension(link, deps);
+        const installed = await withStoreLock(() => installWebStoreExtension(link, deps));
         const update = addInstalledExtensionDir(installed.dir, BrowserSettingsStorage.Get());
         if (update.ok) {
             BrowserSettingsStorage.Save(update.settings);
@@ -156,4 +172,48 @@ export async function browserInstallExtensionListener(
         replySettings(event);
     } catch {}
     done({ ok });
+}
+
+function storeExtensionIds(): string[] {
+    const root = webStoreRoot();
+    return BrowserSettingsStorage.Get().extensions
+        .filter((extension) => isManagedExtensionDir(extension.path, root))
+        .map((extension) => path.basename(extension.path));
+}
+
+function publishSettings() {
+    application.sendToMain(BrowserChannels.BROWSER_SETTINGS_GET, settingsView());
+}
+
+async function checkExtensionUpdates() {
+    const isEnabled = () => BrowserSettingsStorage.Get().autoUpdateExtensions;
+    if (isEnabled() && await updateStoreExtensions(storeExtensionIds(), defaultWebStoreDeps(), isEnabled)) publishSettings();
+}
+
+function checkExtensionUpdatesQuietly() {
+    checkExtensionUpdates().catch((err) => console.log(`Проверка обновлений расширений: ${err}`));
+}
+
+function installDefaultExtensionQuietly() {
+    installDefaultExtension(defaultWebStoreDeps()).then(
+        (added) => { if (added) publishSettings(); },
+        (err) => console.log(`Расширение по умолчанию пока не установлено: ${err}`)
+    );
+}
+
+/**
+ * Запуск SDA: расширение по умолчанию у нового пользователя (сразу, затем до удачи — раз в сутки и
+ * при каждом запуске) и обновления расширений из Chrome Web Store (вскоре после запуска и раз в сутки).
+ */
+export function startBrowserExtensions() {
+    applyFirstRunDefaults();
+    installDefaultExtensionQuietly();
+    setTimeout(() => {
+        installDefaultExtensionQuietly();
+        checkExtensionUpdatesQuietly();
+    }, UPDATE_FIRST_CHECK_MS);
+    setInterval(() => {
+        installDefaultExtensionQuietly();
+        checkExtensionUpdatesQuietly();
+    }, UPDATE_INTERVAL_MS);
 }

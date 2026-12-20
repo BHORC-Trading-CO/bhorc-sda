@@ -9,8 +9,7 @@ import { canonicalExtensionDir, inspectExtensionDir, MAX_MANIFEST_BYTES } from "
 // SDA-29: расширение из Chrome Web Store по ссылке. Main сам скачивает CRX с сервера обновлений
 // Google, проверяет подпись, распаковывает в userData/browser_extensions/<id> и добавляет эту
 // папку в список. Так ссылка проверяется сразу, а страница Browser получает имя, версию и иконку.
-// В браузеры аккаунтов такое расширение не грузится из папки: его ставит сам магазин при запуске
-// браузера (storeExtensionSync), и в chrome://extensions оно — обычное расширение из магазина.
+// Браузеры аккаунтов грузят его из этой папки без вопросов о разрешениях (см. storeExtensionSync).
 
 /** ID расширения: 32 буквы a–p (первые 16 байт SHA-256 открытого ключа, по 4 бита на букву). */
 export const EXTENSION_ID = /^[a-p]{32}$/;
@@ -302,10 +301,14 @@ export interface WebStoreInstallDeps {
     download: (url: string) => Promise<Buffer>;
     extract: (archive: Buffer, destDir: string) => Promise<void>;
     extractTimeoutMs: number;
+    /** Работает ли браузер аккаунта: тогда новая версия ждёт его закрытия. */
+    inUse?: () => boolean;
 }
 
 const PARTIAL_PREFIX = ".partial-";
 const OLD_PREFIX = ".old-";
+/** Скачанная версия, которая ждёт, пока закроются браузеры. */
+const READY_PREFIX = ".ready-";
 
 function removeQuietly(target: string) {
     try {
@@ -371,15 +374,72 @@ function prepareUnpacked(dir: string, publicKey: Buffer) {
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 }
 
-/**
- * Скачать, проверить и распаковать расширение по ссылке. Возвращает канонический путь готовой
- * папки root/<id>. Уже установленная версия заменяется: новая распаковывается рядом и встаёт на
- * место старой одним переименованием. Ошибки — WebStoreInstallError с переведённым текстом.
- */
-export async function installWebStoreExtension(link: unknown, deps: WebStoreInstallDeps): Promise<{ id: string; dir: string }> {
-    const id = parseWebStoreLink(link);
-    if (!id) throw new WebStoreInstallError(t("errors.browser.webStore.invalidLink"));
+export function readyExtensionDir(root: string, id: string): string {
+    return path.join(canonicalExtensionDir(root) || root, READY_PREFIX + id);
+}
 
+/** manifest.json папки, которую распаковал main; null — не читается. */
+export function readExtensionManifest(dir: string): any | null {
+    if (!inspectExtensionDir(dir).ok) return null;
+    try {
+        return JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8").replace(/^\uFEFF/, ""));
+    } catch {
+        return null;
+    }
+}
+
+export function moveToReady(root: string, id: string, unpacked: string) {
+    const ready = readyExtensionDir(root, id);
+    fs.rmSync(ready, { recursive: true, force: true });
+    fs.renameSync(unpacked, ready);
+    removeQuietly(path.join(root, `.hold-${id}.json`));
+}
+
+/**
+ * Поставить скачанные версии на место установленных. Вызывать, только когда браузеры аккаунтов не
+ * работают. Папку ещё держит чужой процесс (Windows) — версия остаётся ждать следующего раза.
+ */
+export function applyReadyExtensions(root: string) {
+    let entries: string[];
+    try {
+        entries = fs.readdirSync(root);
+    } catch {
+        return;
+    }
+    for (const entry of entries) {
+        const id = entry.slice(READY_PREFIX.length);
+        if (!entry.startsWith(READY_PREFIX) || !EXTENSION_ID.test(id)) continue;
+        const ready = path.join(root, entry);
+        const target = path.join(root, id);
+        // Расширение убрали со страницы, пока версия ждала.
+        if (!fs.existsSync(target)) {
+            removeQuietly(ready);
+            continue;
+        }
+        const old = path.join(root, `${OLD_PREFIX}${id}-${Date.now()}`);
+        try {
+            fs.renameSync(target, old);
+        } catch (err) {
+            console.log(`Новая версия расширения ${id} ждёт: папка занята (${err})`);
+            continue;
+        }
+        try {
+            fs.renameSync(ready, target);
+        } catch (err) {
+            console.log(`Новая версия расширения ${id} не встала на место: ${err}`);
+            fs.renameSync(old, target);
+            continue;
+        }
+        removeQuietly(old);
+    }
+}
+
+/**
+ * Скачать расширение, проверить подпись и распаковать во временную папку внутри root. use получает
+ * её канонический путь; всё, что он оттуда не забрал, удаляется. Ошибки — WebStoreInstallError с
+ * переведённым текстом.
+ */
+export async function fetchUnpackedExtension<T>(id: string, deps: WebStoreInstallDeps, use: (unpacked: string) => Promise<T>): Promise<T> {
     let data: Buffer;
     try {
         data = await deps.download(webStoreDownloadUrl(id, deps.chromeVersion));
@@ -410,29 +470,33 @@ export async function installWebStoreExtension(link: unknown, deps: WebStoreInst
         }
         prepareUnpacked(unpacked, crx.publicKey);
 
-        const target = path.join(deps.root, id);
-        if (fs.existsSync(target)) {
-            const old = path.join(deps.root, `${OLD_PREFIX}${id}-${Date.now()}`);
-            try {
-                fs.renameSync(target, old);
-            } catch {
-                // На Windows папку держит запущенный браузер аккаунта.
-                throw new WebStoreInstallError(t("errors.browser.webStore.inUse"));
-            }
-            removeQuietly(old);
-        }
-        fs.renameSync(unpacked, target);
-        const canonical = canonicalExtensionDir(target);
+        const canonical = canonicalExtensionDir(unpacked);
         if (canonical === null) throw new WebStoreInstallError(t("errors.browser.webStore.badArchive"));
         const info = inspectExtensionDir(canonical);
-        if (!info.ok) {
-            removeQuietly(canonical);
-            throw new WebStoreInstallError(t(`errors.browser.extension.${info.problem}`, { folder: canonical }));
-        }
-        return { id, dir: canonical };
+        if (!info.ok) throw new WebStoreInstallError(t(`errors.browser.extension.${info.problem}`, { folder: canonical }));
+        return await use(canonical);
     } finally {
         removeQuietly(work);
     }
+}
+
+/**
+ * Установить расширение по ссылке. Возвращает канонический путь папки root/<id>. Уже установленная
+ * версия заменяется сразу, а если работает браузер аккаунта — когда браузеры закроются.
+ */
+export async function installWebStoreExtension(link: unknown, deps: WebStoreInstallDeps): Promise<{ id: string; dir: string }> {
+    const id = parseWebStoreLink(link);
+    if (!id) throw new WebStoreInstallError(t("errors.browser.webStore.invalidLink"));
+    return fetchUnpackedExtension(id, deps, async (unpacked) => {
+        const target = path.join(deps.root, id);
+        if (fs.existsSync(target)) {
+            moveToReady(deps.root, id, unpacked);
+            if (!deps.inUse?.()) applyReadyExtensions(deps.root);
+        } else fs.renameSync(unpacked, target);
+        const canonical = canonicalExtensionDir(target);
+        if (canonical === null) throw new WebStoreInstallError(t("errors.browser.webStore.badArchive"));
+        return { id, dir: canonical };
+    });
 }
 
 /** Папка, которую создала установка из магазина: прямо в root и названа ID. */
@@ -445,6 +509,8 @@ export function isManagedExtensionDir(dir: string, root: string): boolean {
 /** Убранные из списка расширения из магазина удаляем с диска; выбранные в диалоге папки не трогаем. */
 export function removeManagedExtensionDirs(removed: readonly string[], root: string) {
     for (const dir of removed) {
-        if (isManagedExtensionDir(dir, root)) removeQuietly(dir);
+        if (!isManagedExtensionDir(dir, root)) continue;
+        const id = path.basename(dir);
+        for (const item of [dir, readyExtensionDir(root, id), path.join(root, `.hold-${id}.json`)]) removeQuietly(item);
     }
 }

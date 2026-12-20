@@ -18,6 +18,7 @@ import languageListeners from "./listenersRouters/languageListenersRouter";
 import type AccountImages from "../Images/accountImages";
 import backgroundMode from "../AppSettings/backgroundMode";
 import giftAutoAccept from "../SteamAccount/giftAutoAccept";
+import { startBrowserExtensions } from "../Browser/Listeners/browserSettingsListeners";
 import { squirrelMaintenanceEvent } from "../AppSettings/squirrelEvents";
 
 class Application {
@@ -105,6 +106,7 @@ class Application {
     updateListeners(() => this.windowsManager.mainWindow, view => this.sendToMain(UpdateChannels.VIEW, view));
     // SDA-48: если настройка включена, фоновый обход подарочных обменов начинается с запуском
     giftAutoAccept.sync();
+    startBrowserExtensions();
     cb();
   }
 

@@ -13,10 +13,21 @@ export default interface BrowserSettingsInterface {
      * не вернулось. Выключено (по умолчанию, и у старых установок без ключа) — только стартовые страницы.
      */
     restoreTabs: boolean;
+    /** Обновлять расширения из Chrome Web Store самим SDA. По умолчанию включено. */
+    autoUpdateExtensions: boolean;
 }
 
 /** Состояние папки расширения сейчас: ok, папки/manifest.json нет, manifest не проходит проверку. */
 export type BrowserExtensionStatus = "ok" | "missing" | "invalid";
+
+/**
+ * Новая версия расширения из магазина: ready — скачана и встанет, когда закроются браузеры
+ * аккаунтов; access — просит больше доступа и ждёт согласия на странице.
+ */
+export interface BrowserExtensionUpdate {
+    version: string;
+    state: "ready" | "access";
+}
 
 /** Расширение для страницы Browser: к сохранённому добавлены имя и версия из manifest.json. */
 export interface BrowserExtensionView extends BrowserExtensionSetting {
@@ -27,6 +38,9 @@ export interface BrowserExtensionView extends BrowserExtensionSetting {
     icon?: string;
     /** Страница в Chrome Web Store — у расширений, добавленных ссылкой; у папок с диска поля нет. */
     storeUrl?: string;
+    update?: BrowserExtensionUpdate;
+    /** Расширение поставила сама SDA при первом запуске, а не пользователь. */
+    bundled?: boolean;
 }
 
 /** Блок страницы, к которому относится отказ main: стартовые ссылки или расширения. */
@@ -47,4 +61,5 @@ export interface BrowserSettingsView {
     startLinks: string[];
     extensions: BrowserExtensionView[];
     restoreTabs: boolean;
+    autoUpdateExtensions: boolean;
 }

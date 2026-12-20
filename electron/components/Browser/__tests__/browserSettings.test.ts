@@ -253,12 +253,12 @@ describe("расширения при запуске", () => {
 
 describe("хранимая форма", () => {
     it("ключа нет -> по умолчанию", () => {
-        expect(sanitizeBrowserSettings(undefined)).toEqual({ startLinks: [DEFAULT_START_LINK], extensions: [], restoreTabs: false });
+        expect(sanitizeBrowserSettings(undefined)).toEqual({ startLinks: [DEFAULT_START_LINK], extensions: [], restoreTabs: false, autoUpdateExtensions: true });
     });
     it("мусор приводится к форме", () => {
-        expect(sanitizeBrowserSettings("x")).toEqual({ startLinks: [DEFAULT_START_LINK], extensions: [], restoreTabs: false });
+        expect(sanitizeBrowserSettings("x")).toEqual({ startLinks: [DEFAULT_START_LINK], extensions: [], restoreTabs: false, autoUpdateExtensions: true });
         expect(sanitizeBrowserSettings({ startLinks: ["https://a.test/", 5], extensions: [{ path: "/x" }, { enabled: true }, null] }))
-            .toEqual({ startLinks: ["https://a.test/"], extensions: [{ path: "/x", enabled: true }], restoreTabs: false });
+            .toEqual({ startLinks: ["https://a.test/"], extensions: [{ path: "/x", enabled: true }], restoreTabs: false, autoUpdateExtensions: true });
     });
     it("пустой список ссылок пользователя сохраняется (на старте подставится ссылка по умолчанию)", () => {
         expect(sanitizeBrowserSettings({ startLinks: [], extensions: [] }).startLinks).toEqual([]);
@@ -473,5 +473,23 @@ describe("SDA-29: иконка расширения", () => {
     it("у расширения без иконки в виде нет поля icon", () => {
         const view = buildBrowserSettingsView({ startLinks: [], extensions: [{ path: extensionDir(GOOD), enabled: true }], restoreTabs: false });
         expect(view.extensions[0]).not.toHaveProperty("icon");
+    });
+});
+
+describe("автообновление расширений", () => {
+    const base = { startLinks: [DEFAULT_START_LINK], extensions: [], restoreTabs: false };
+    it("по умолчанию включено; выключается только явным false", () => {
+        expect(sanitizeBrowserSettings({ ...base }).autoUpdateExtensions).toBe(true);
+        expect(sanitizeBrowserSettings({ ...base, autoUpdateExtensions: false }).autoUpdateExtensions).toBe(false);
+    });
+    it("сохраняется, не прислано — остаётся прежнее, не булево — отказ; добавление расширения не сбрасывает", () => {
+        const off = { ...base, autoUpdateExtensions: false };
+        const on = { ...base, autoUpdateExtensions: true };
+        expect(validateSettingsUpdate(off, on)).toEqual({ ok: true, settings: off });
+        expect(validateSettingsUpdate(base, off)).toEqual({ ok: true, settings: off });
+        expect(validateSettingsUpdate({ ...base, autoUpdateExtensions: "no" }, on)).toMatchObject({ ok: false, error: { section: "extensions" } });
+        const added = addExtensionDir(extensionDir(GOOD), off);
+        expect(added.ok && added.settings.autoUpdateExtensions).toBe(false);
+        expect(buildBrowserSettingsView(off).autoUpdateExtensions).toBe(false);
     });
 });
