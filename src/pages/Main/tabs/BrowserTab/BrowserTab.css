@@ -255,6 +255,27 @@
   text-overflow: ellipsis;
   color: var(--sda-text-subtle);
 }
+.browser-extension__link {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 3px;
+  font-family: var(--sda-font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  color: var(--sda-accent);
+}
+.browser-extension__link:hover {
+  text-decoration: underline;
+}
+.browser-extension__link:focus-visible {
+  outline: none;
+  box-shadow: var(--sda-focus-ring);
+}
 .browser-extension__status {
   font-size: 12px;
   line-height: 17px;

@@ -6,7 +6,7 @@ import { app } from "electron";
 
 import BrowserSettingsStorage from "../../newStorage/BrowserSettingsStorage";
 import BrowserChannels from "../../../interfaces/IpcChannels/BrowserChannels";
-import { browserInstallExtensionListener, browserSettingsSaveListener } from "../Listeners/browserSettingsListeners";
+import { browserInstallExtensionListener, browserSettingsGetListener, browserSettingsSaveListener } from "../Listeners/browserSettingsListeners";
 import { DEFAULT_START_LINK, inspectExtensionDir } from "../browserSettings";
 import {
     extensionIdFromPublicKey,
@@ -302,6 +302,24 @@ describe("IPC установки из магазина", () => {
         expect(replies(event, BrowserChannels.BROWSER_SETTINGS_ERROR)).toEqual([]);
         expect(replies(event, BrowserChannels.BROWSER_SETTINGS_GET)[0].extensions[0]).toMatchObject({ name: "Store Helper", status: "ok" });
         expect(replies(event, BrowserChannels.BROWSER_INSTALL_EXTENSION)).toEqual([{ ok: true }]);
+    });
+
+    it("вид страницы: у расширения из магазина — ссылка на него, у папки с диска её нет", async () => {
+        await browserInstallExtensionListener(makeEvent(), link, deps(root, async () => makeCrx(extensionZip())));
+        const storeDir = path.join(root, EXT_ID);
+        // Папка, названная как ID, но лежащая не в browser_extensions, — не из магазина.
+        const ownDir = path.join(tempDir(), EXT_ID);
+        fs.mkdirSync(ownDir);
+        fs.writeFileSync(path.join(ownDir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Own", version: "1" }));
+        const extensions = [{ path: storeDir, enabled: true }, { path: ownDir, enabled: true }];
+        BrowserSettingsStorage.Save({ startLinks: [DEFAULT_START_LINK], extensions, restoreTabs: false });
+        const event = makeEvent();
+        browserSettingsGetListener(event);
+        const [store, own] = replies(event, BrowserChannels.BROWSER_SETTINGS_GET)[0].extensions;
+        expect(store).toMatchObject({ path: storeDir, storeUrl: `https://chromewebstore.google.com/detail/${EXT_ID}` });
+        expect(own.path).toBe(ownDir);
+        expect(own).not.toHaveProperty("storeUrl");
+        expect(BrowserSettingsStorage.Get().extensions).toEqual(extensions);
     });
 
     it("обновление: запись остаётся на месте и с прежним вкл/выкл", async () => {

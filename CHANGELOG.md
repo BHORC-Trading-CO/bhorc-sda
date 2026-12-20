@@ -3,6 +3,11 @@
 All notable changes to BHORC SDA. Versions follow the installers published on
 [GitHub Releases](https://github.com/BHORC-Trading-CO/bhorc-sda/releases).
 
+## Unreleased
+
+### Changed
+- Browser page: an extension added from a Chrome Web Store link now shows a link to its store page instead of a folder path. Extensions added from a folder still show the path on your computer.
+
 ## 1.3.1 (2026-12-19)
 
 ### Changed

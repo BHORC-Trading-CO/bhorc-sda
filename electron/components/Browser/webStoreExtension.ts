@@ -56,6 +56,11 @@ export function parseWebStoreLink(input: unknown): string | null {
     return EXTENSION_ID.test(id) ? id : null;
 }
 
+/** Страница расширения в магазине: по ID без названия в адресе магазин сам переходит на полный. */
+export function webStorePageUrl(id: string): string {
+    return `https://chromewebstore.google.com/detail/${id}`;
+}
+
 /** Адрес CRX на сервере обновлений; prodversion — версия Chrome, под которую подбирается сборка. */
 export function webStoreDownloadUrl(id: string, chromeVersion: string): string {
     const version = /^\d+(\.\d+){0,3}$/.test(chromeVersion) ? chromeVersion : "130.0.0.0";

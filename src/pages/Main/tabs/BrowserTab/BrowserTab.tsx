@@ -367,9 +367,23 @@ const ExtensionsCard = observer(() => {
                   <span className="browser-extension__name" title={extension.name}>{extension.name}</span>
                   {extension.version ? <span className="browser-extension__version">{extension.version}</span> : null}
                 </div>
-                {/* Длинный путь режется слева: важнее конец — папка расширения. direction: rtl
-                    в CSS, а LRM по краям держат слэши пути на своих местах. */}
-                <div className="browser-extension__path" title={extension.path}>{`\u200E${extension.path}\u200E`}</div>
+                {extension.storeUrl ? (
+                  // Откроется в системном браузере: новые окна перехватывает navigationGuard.
+                  <a
+                    className="browser-extension__link"
+                    href={extension.storeUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={extension.storeUrl}
+                    data-testid="browser-extension-store-link"
+                  >
+                    {extension.storeUrl}
+                  </a>
+                ) : (
+                  // Длинный путь режется слева: важнее конец — папка расширения. direction: rtl
+                  // в CSS, а LRM по краям держат слэши пути на своих местах.
+                  <div className="browser-extension__path" title={extension.path}>{`\u200E${extension.path}\u200E`}</div>
+                )}
                 {extension.status !== "ok" ? (
                   <div className="browser-extension__status">{t(`browser.extensions.status.${extension.status}`)}</div>
                 ) : null}

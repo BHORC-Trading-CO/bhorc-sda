@@ -14,12 +14,21 @@ import {
     WEBSTORE_DIR_NAME,
     WebStoreInstallDeps,
     WebStoreInstallError,
+    webStorePageUrl,
 } from "../webStoreExtension";
 import { storeChromeVersion } from "../browserVersion";
 import { t } from "../../../i18n";
 
 function replySettings(event: IpcMainEvent) {
-    event.reply(BrowserChannels.BROWSER_SETTINGS_GET, buildBrowserSettingsView(BrowserSettingsStorage.Get()));
+    const view = buildBrowserSettingsView(BrowserSettingsStorage.Get());
+    const root = webStoreRoot();
+    // Расширение из магазина страница показывает ссылкой на него, а не служебной папкой в userData.
+    const extensions = view.extensions.map((extension) =>
+        isManagedExtensionDir(extension.path, root)
+            ? { ...extension, storeUrl: webStorePageUrl(path.basename(extension.path)) }
+            : extension
+    );
+    event.reply(BrowserChannels.BROWSER_SETTINGS_GET, { ...view, extensions });
 }
 
 function replyError(event: IpcMainEvent, error: BrowserSettingsError) {
