@@ -22,6 +22,7 @@ export const DEFAULT_BROWSER_SETTINGS: BrowserSettingsInterface = {
     startLinks: [DEFAULT_START_LINK],
     extensions: [],
     restoreTabs: false,
+    autoUpdateExtensions: true,
 };
 
 /** Только абсолютные http(s)-адреса с хостом, без пробелов и управляющих символов. */
@@ -299,7 +300,7 @@ export function sanitizeBrowserSettings(raw: unknown): BrowserSettingsInterface 
             .map((item) => ({ path: item.path as string, enabled: item.enabled !== false }))
         : [];
     // Ключа нет (сохранено до SDA-33) или не true — выключено.
-    return { startLinks, extensions, restoreTabs: value.restoreTabs === true };
+    return { startLinks, extensions, restoreTabs: value.restoreTabs === true, autoUpdateExtensions: value.autoUpdateExtensions !== false };
 }
 
 /** Для страницы: к каждому расширению — имя, версия и состояние папки сейчас. */
@@ -317,7 +318,7 @@ export function buildBrowserSettingsView(settings: BrowserSettingsInterface): Br
             status: info.problem === "missing" ? "missing" : "invalid",
         };
     });
-    return { startLinks: [...settings.startLinks], extensions, restoreTabs: settings.restoreTabs };
+    return { ...settings, startLinks: [...settings.startLinks], extensions };
 }
 
 function extensionProblemText(problem: ExtensionDirProblem, folder: string): string {
@@ -351,6 +352,8 @@ export function validateSettingsUpdate(incoming: unknown, current: BrowserSettin
     }
     if (value.restoreTabs !== undefined && typeof value.restoreTabs !== "boolean") return linksError(t("errors.browser.invalidSettings"));
     const restoreTabs = typeof value.restoreTabs === "boolean" ? value.restoreTabs : current.restoreTabs;
+    const { autoUpdateExtensions = current.autoUpdateExtensions } = value;
+    if (autoUpdateExtensions !== undefined && typeof autoUpdateExtensions !== "boolean") return extensionsError(t("errors.browser.invalidSettings"));
     if (!Array.isArray(value.extensions)) return extensionsError(t("errors.browser.invalidSettings"));
     const known = new Set(current.extensions.map((extension) => extension.path));
     const extensions: BrowserExtensionSetting[] = [];
@@ -365,7 +368,7 @@ export function validateSettingsUpdate(incoming: unknown, current: BrowserSettin
         }
         extensions.push(extension);
     }
-    return { ok: true, settings: { startLinks: [...(value.startLinks as string[])], extensions, restoreTabs } };
+    return { ok: true, settings: { ...current, startLinks: [...(value.startLinks as string[])], extensions, restoreTabs, autoUpdateExtensions: autoUpdateExtensions as boolean } };
 }
 
 /**
@@ -385,9 +388,9 @@ export function addExtensionDir(dir: string, current: BrowserSettingsInterface):
     return {
         ok: true,
         settings: {
+            ...current,
             startLinks: [...current.startLinks],
             extensions: [...current.extensions, { path: canonical, enabled: true }],
-            restoreTabs: current.restoreTabs,
         },
     };
 }
@@ -402,9 +405,9 @@ export function addInstalledExtensionDir(dir: string, current: BrowserSettingsIn
         return {
             ok: true,
             settings: {
+                ...current,
                 startLinks: [...current.startLinks],
                 extensions: current.extensions.map((extension) => ({ ...extension })),
-                restoreTabs: current.restoreTabs,
             },
         };
     }

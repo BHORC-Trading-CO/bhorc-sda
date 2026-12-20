@@ -17,7 +17,7 @@ export function parseChromeVersion(value: unknown): string | null {
     return match ? match[1] : null;
 }
 
-function compareVersions(a: string, b: string): number {
+export function compareVersions(a: string, b: string): number {
     const left = a.split(".").map(Number);
     const right = b.split(".").map(Number);
     for (let i = 0; i < 4; i++) {

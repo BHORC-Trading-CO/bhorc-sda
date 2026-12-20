@@ -622,7 +622,7 @@
       "add": "Add folder",
       "picking": "Choosing a folder…",
       "warning": "Extensions run inside every account's browser and can read its Steam session. Add only extensions you trust.",
-      "hint": "Paste a Chrome Web Store extension link, or choose an unpacked extension folder with manifest.json. Packed .crx files are not supported: unpack the file first, then choose the folder. Store extensions are installed from the Chrome Web Store into each account's browser the next time it starts.",
+      "hint": "Paste a Chrome Web Store extension link, or choose an unpacked extension folder with manifest.json. Packed .crx files are not supported: unpack the file first, then choose the folder. Extensions load in each account's browser the next time it starts, without permission prompts. Pages they open by themselves right after the start are closed.",
       "empty": "No extensions. Accounts' browsers start without them.",
       "toggle": "Load {{name}} in browsers",
       "on": "On",
@@ -631,6 +631,16 @@
       "status": {
         "missing": "Folder or manifest.json not found. Skipped at launch.",
         "invalid": "The folder or its manifest.json no longer passes the check. Skipped at launch."
+      },
+      "bundled": "Installed with SDA",
+      "autoUpdate": {
+        "label": "Update extensions automatically",
+        "hint": "For extensions added from a Chrome Web Store link. SDA checks for new versions once a day and uses them once all account browsers are closed. Off: update by installing the link again."
+      },
+      "update": {
+        "ready": "Version {{version}} is downloaded. It will be used once all account browsers are closed.",
+        "access": "Version {{version}} asks for more access, so it was not installed automatically.",
+        "allow": "Allow and update"
       },
       "store": {
         "label": "Chrome Web Store extension link",

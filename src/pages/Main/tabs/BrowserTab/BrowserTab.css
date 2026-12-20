@@ -255,6 +255,16 @@
   text-overflow: ellipsis;
   color: var(--sda-text-subtle);
 }
+.browser-extension__bundled {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: var(--sda-radius-sm);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--sda-info);
+  background: var(--sda-info-bg);
+}
 .browser-extension__link {
   display: block;
   width: fit-content;
@@ -319,6 +329,11 @@
   gap: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--sda-border);
+}
+/* Под заголовком карточки: линия снизу не нужна, сверху уже заголовок. */
+.browser-option--top {
+  padding-top: 0;
+  border-top: none;
 }
 .browser-option .browser-switch {
   margin-top: 1px;

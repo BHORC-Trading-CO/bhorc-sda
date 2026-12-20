@@ -5,8 +5,17 @@ All notable changes to BHORC SDA. Versions follow the installers published on
 
 ## Unreleased
 
+### Added
+- New installations start with the QuickTrade site (`https://app.quicktrade.skin/`) among the start pages, after the Steam page, and with the [QuickTrade.skin](https://chromewebstore.google.com/detail/quicktradeskin/clfbmigopfeojlpeejifcielhngijbpg) extension, which SDA downloads from the Chrome Web Store on the first start. The extension is marked **Installed with SDA**. Both are ordinary entries of the Browser page: turn them off or remove them there and they do not come back. Updating an existing installation adds neither.
+- SDA updates extensions added from a Chrome Web Store link: it checks about a minute after it starts and then once a day, and verifies each download's signature. A new version is used once no account browser is running. A version that asks for more access is not installed by itself: the Browser page shows **Allow and update**. The switch at the top of the extensions block turns automatic updates off.
+
 ### Changed
 - Browser page: an extension added from a Chrome Web Store link now shows a link to its store page instead of a folder path. Extensions added from a folder still show the path on your computer.
+- Extensions added from a Chrome Web Store link load in account browsers from the copy SDA downloaded, as they did before 1.3.1. The browser lists them as unpacked. Copies that 1.3.1 installed into a profile are replaced on the next start; copies of extensions removed from the Browser page are turned off.
+- Pages that extensions open by themselves right after an account's browser starts (welcome, onboarding, the author's site) are closed, so only your start pages stay.
+
+### Fixed
+- On Windows, 1.3.1 showed the "Add extension?" permissions dialog for every store extension in every account's browser and held the start until it was answered. There is no dialog now.
 
 ## 1.3.1 (2026-12-19)
 

@@ -17,6 +17,8 @@ class BrowserSettingsStore {
     extensions: BrowserExtensionView[];
     /** SDA-33: возвращать вкладки прошлого сеанса при запуске браузера. */
     restoreTabs: boolean;
+    /** SDA сама обновляет расширения из Chrome Web Store. */
+    autoUpdateExtensions: boolean;
     /** Последний отказ main; блок страницы, где его показать, тоже говорит main. */
     error: BrowserSettingsError | null;
     isPicking: boolean;
@@ -29,6 +31,7 @@ class BrowserSettingsStore {
         this.startLinks = [];
         this.extensions = [];
         this.restoreTabs = false;
+        this.autoUpdateExtensions = true;
         this.error = null;
         this.isPicking = false;
         this.isInstalling = false;
@@ -51,6 +54,7 @@ class BrowserSettingsStore {
         this.startLinks = settings.startLinks;
         this.extensions = settings.extensions;
         this.restoreTabs = settings.restoreTabs === true;
+        this.autoUpdateExtensions = settings.autoUpdateExtensions !== false;
         this.isLoaded = true;
         this.isPicking = false;
     }
@@ -69,11 +73,17 @@ class BrowserSettingsStore {
             startLinks: [...startLinks],
             extensions: extensions.map(({ path, enabled }) => ({ path, enabled })),
             restoreTabs,
+            autoUpdateExtensions: this.autoUpdateExtensions,
         });
     }
 
     setRestoreTabs(restoreTabs: boolean) {
         this.save(this.startLinks, this.extensions, restoreTabs);
+    }
+
+    setAutoUpdateExtensions(enabled: boolean) {
+        this.autoUpdateExtensions = enabled;
+        this.save(this.startLinks, this.extensions);
     }
 
     addLink(link: string) {

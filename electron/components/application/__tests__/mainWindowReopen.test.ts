@@ -1,6 +1,8 @@
 // SDA-64: приложение живо, а главного окна нет (macOS: закрыли, осталось в Dock) — окно открывается
 // заново, а данные при этом не загружаются и слушатели не регистрируются второй раз.
 jest.mock("../../Manager/Manager", () => ({ __esModule: true, default: { Load: jest.fn() } }));
+// Иначе запуск приложения в тесте скачивал бы расширение по умолчанию.
+jest.mock("../../Browser/Listeners/browserSettingsListeners", () => ({ startBrowserExtensions: jest.fn() }));
 jest.mock("../listenersRouters/listenersRouters", () => ({ __esModule: true, default: jest.fn() }));
 jest.mock("../listenersRouters/languageListenersRouter", () => ({ __esModule: true, default: jest.fn() }));
 jest.mock("../../../dataDir", () => ({ areDataPathsPinned: () => true, LEGACY_DATA_DIR_NAME: "test" }));
