@@ -39,7 +39,7 @@ export function withSecureDnsOff(localState: string | null): string {
  * занят: его в этот миг переименовывает другая запись или читает антивирус. Это проходит
  * само, поэтому пробуем несколько раз (на раннере Windows две записи разом так и падали).
  */
-async function renameOver(from: string, to: string): Promise<void> {
+export async function renameOver(from: string, to: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await fsp.rename(from, to);

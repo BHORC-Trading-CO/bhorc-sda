@@ -635,7 +635,7 @@
       "bundled": "Installed with SDA",
       "autoUpdate": {
         "label": "Update extensions automatically",
-        "hint": "For extensions added from a Chrome Web Store link. SDA checks for new versions once a day and uses them once all account browsers are closed. Off: update by installing the link again."
+        "hint": "For extensions added from a Chrome Web Store link. SDA checks for new versions every 4 hours and uses them once all account browsers are closed. Off: update by installing the link again."
       },
       "update": {
         "ready": "Version {{version}} is downloaded. It will be used once all account browsers are closed.",

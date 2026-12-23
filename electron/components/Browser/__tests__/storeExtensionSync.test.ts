@@ -93,3 +93,47 @@ describe("синхронизация во вкладке магазина", () =
         await expect(syncStoreExtensions(fakePage(false).page, { enable: [A], disable: [] })).rejects.toThrow("Chrome Web Store");
     });
 });
+
+describe("устаревшие записи расширений в профиле", () => {
+    const { dropStaleExtensionRecords, withoutStaleExtensionRecords } = require("../storeExtensionSync");
+    // Текст — как пишет Chromium, с числами, которые JSON.stringify записал бы иначе (1.0, 1e3).
+    const entry = (location: number, version?: string) =>
+        `{"location":${location},"path":"C:\\\\ext\\\\\\"x\\"","ratio":1.0${version ? `,"manifest":{"version":"${version}","name":"{[,"}` : ""}}`;
+    const prefsText = (records: [string, string][]) =>
+        `{"big":1e3,"extensions":{"other":[1,{"settings":0}],"settings":{${records.map(([id, text]) => `"${id}":${text}`).join(",")}}},"tail":1.0}`;
+
+    it("убирает только записи с манифестом; остальной текст не меняется ни на символ", () => {
+        const text = prefsText([[A, entry(8)], [B, entry(8, "1.16.0")], [C, entry(1, "1.15.0")], [D, entry(8, "2.0")]]);
+        const update = withoutStaleExtensionRecords(text, [A, B, C, "not-an-id"]);
+        expect(update.removed).toEqual([B, C]);
+        expect(update.text).toBe(prefsText([[A, entry(8)], [D, entry(8, "2.0")]]));
+    });
+    it("первая, последняя и единственная запись", () => {
+        const stale = entry(8, "1.0");
+        expect(withoutStaleExtensionRecords(prefsText([[A, stale], [B, entry(8)]]), [A]).text).toBe(prefsText([[B, entry(8)]]));
+        expect(withoutStaleExtensionRecords(prefsText([[B, entry(8)], [A, stale]]), [A]).text).toBe(prefsText([[B, entry(8)]]));
+        expect(withoutStaleExtensionRecords(prefsText([[A, stale]]), [A]).text).toBe(prefsText([]));
+    });
+    it("нечего убирать, чужое расположение или битый файл — null", () => {
+        expect(withoutStaleExtensionRecords(prefsText([[A, entry(8)]]), [A])).toBeNull();
+        expect(withoutStaleExtensionRecords(prefsText([[A, entry(4, "1.0")]]), [A])).toBeNull();
+        expect(withoutStaleExtensionRecords(prefsText([[A, entry(8, "1.0")]]), [B])).toBeNull();
+        expect(withoutStaleExtensionRecords("{broken", [A])).toBeNull();
+        expect(withoutStaleExtensionRecords("{}", [A])).toBeNull();
+    });
+    it("файлы профиля: запись убрана, временных файлов нет; запуск отменили — файл не тронут", async () => {
+        const profile = tempDir("stale");
+        const dir = path.join(profile, "Default");
+        fs.mkdirSync(dir);
+        const text = prefsText([[A, entry(8, "1.16.0")], [B, entry(8)]]);
+        fs.writeFileSync(path.join(dir, "Secure Preferences"), text);
+
+        expect(await dropStaleExtensionRecords(profile, [A], () => false)).toEqual([]);
+        expect(fs.readFileSync(path.join(dir, "Secure Preferences"), "utf8")).toBe(text);
+
+        expect(await dropStaleExtensionRecords(profile, [A], () => true)).toEqual([A]);
+        expect(fs.readFileSync(path.join(dir, "Secure Preferences"), "utf8")).toBe(prefsText([[B, entry(8)]]));
+        expect(fs.readdirSync(dir)).toEqual(["Secure Preferences"]);
+        expect(await dropStaleExtensionRecords(profile, [A], () => true)).toEqual([]);
+    });
+});

@@ -69,7 +69,7 @@ What the app does send, and where:
 - Account browsers load the start pages listed on the Browser page and whatever you open in them, through the account's proxy when it has one.
 - The windows of the built app have no network access. Avatars and item icons are fetched by the main process, through the account's proxy when it has one.
 - Chromium for account browsers is downloaded from Google's public snapshot storage, from your own address, when the build does not already contain it. The request carries nothing about your accounts.
-- When the Browser page lists extensions added from a Chrome Web Store link and automatic extension updates are on, SDA asks Google's extension update server for new versions about a minute after it starts and once a day, from your own address. Google sees your IP address, the extension IDs and their versions, and nothing about your accounts.
+- When the Browser page lists extensions added from a Chrome Web Store link and automatic extension updates are on, SDA asks Google's extension update server for new versions about a minute after it starts and every 4 hours, from your own address. Google sees your IP address, the extension IDs and their versions, and nothing about your accounts.
 - A new installation comes with the QuickTrade site as a start page and the [QuickTrade.skin](https://chromewebstore.google.com/detail/quicktradeskin/clfbmigopfeojlpeejifcielhngijbpg) extension, downloaded from Google on the first start from your own address. The extension runs in every account's browser and has access to cookies and to steamcommunity.com, cs.money, csfloat.com and app.quicktrade.skin. Remove either one on the Browser page if you do not want it.
 - DNS-over-HTTPS is off, in the app and in every account browser.
 
