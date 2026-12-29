@@ -1,7 +1,7 @@
 import path from "path";
 import { app, BrowserWindow, dialog, IpcMainEvent, OpenDialogOptions } from "electron";
 import BrowserChannels from "../../../interfaces/IpcChannels/BrowserChannels";
-import { BrowserInstallResult, BrowserSettingsError, BrowserSettingsSection, BrowserSettingsView } from "../../../interfaces/Browser/BrowserSettingsInterface";
+import { BrowserCheckUpdatesResult, BrowserInstallResult, BrowserSettingsError, BrowserSettingsSection, BrowserSettingsView } from "../../../interfaces/Browser/BrowserSettingsInterface";
 import BrowserSettingsStorage from "../../newStorage/BrowserSettingsStorage";
 import { addExtensionDir, addInstalledExtensionDir, buildBrowserSettingsView, validateSettingsUpdate } from "../browserSettings";
 import {
@@ -19,7 +19,7 @@ import {
 import { applyFirstRunDefaults, forgetBundledExtension, installDefaultExtension, isBundledExtension } from "../browserDefaults";
 import { storeChromeVersion } from "../browserVersion";
 import {
-    applyIfIdle, discardPendingUpdates, extensionsInUse, pendingUpdate, UPDATE_FIRST_CHECK_MS, UPDATE_INTERVAL_MS, updateStoreExtensions, withStoreLock,
+    applyIfIdle, checkStatus, discardPendingUpdates, extensionsInUse, pendingUpdate, UPDATE_FIRST_CHECK_MS, UPDATE_INTERVAL_MS, updateStoreExtensions, withStoreLock,
 } from "../extensionUpdates";
 import application from "../../application/application";
 import { t } from "../../../i18n";
@@ -32,7 +32,11 @@ function settingsView(): BrowserSettingsView {
         if (!isManagedExtensionDir(extension.path, root)) return extension;
         const id = path.basename(extension.path);
         const update = pendingUpdate(root, id);
-        return { ...extension, storeUrl: webStorePageUrl(id), ...(update ? { update } : {}), ...(isBundledExtension(id) ? { bundled: true } : {}) };
+        const check = checkStatus(root, id);
+        return {
+            ...extension, storeUrl: webStorePageUrl(id),
+            ...(update ? { update } : {}), ...(check ? { check } : {}), ...(isBundledExtension(id) ? { bundled: true } : {}),
+        };
     });
     return { ...view, extensions };
 }
@@ -187,7 +191,38 @@ function publishSettings() {
 
 async function checkExtensionUpdates() {
     const isEnabled = () => BrowserSettingsStorage.Get().autoUpdateExtensions;
-    if (isEnabled() && await updateStoreExtensions(storeExtensionIds(), defaultWebStoreDeps(), isEnabled)) publishSettings();
+    if (!isEnabled()) return;
+    const ids = storeExtensionIds();
+    if (!ids.length) return;
+    await updateStoreExtensions(ids, defaultWebStoreDeps(), isEnabled);
+    // И без новых версий: страница показывает, когда проверяли и последняя ли версия стоит.
+    publishSettings();
+}
+
+/** Проверка по кнопке идёт одна: повторное нажатие ждёт её же. */
+let manualCheck: Promise<unknown> | null = null;
+
+/**
+ * Кнопка «Проверить обновления» на странице Browser: то же, что проверка по расписанию, но сейчас
+ * и при выключенном автообновлении — пользователь попросил сам. Новая версия качается и встаёт,
+ * когда браузеры аккаунтов закрыты; не удалось проверить — расширение помечается на странице.
+ */
+export async function browserCheckUpdatesListener(event: IpcMainEvent, deps: WebStoreInstallDeps = defaultWebStoreDeps()) {
+    const done = (result: BrowserCheckUpdatesResult) => event.reply(BrowserChannels.BROWSER_CHECK_UPDATES, result);
+    let ok = false;
+    try {
+        if (!manualCheck) {
+            manualCheck = updateStoreExtensions(storeExtensionIds(), deps).finally(() => { manualCheck = null; });
+        }
+        await manualCheck;
+        ok = true;
+    } catch (err) {
+        replyException(event, "extensions", err);
+    }
+    try {
+        replySettings(event);
+    } catch {}
+    done({ ok });
 }
 
 function checkExtensionUpdatesQuietly() {

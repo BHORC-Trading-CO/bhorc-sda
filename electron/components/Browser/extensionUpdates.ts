@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { BrowserExtensionUpdate } from "../../interfaces/Browser/BrowserSettingsInterface";
+import { BrowserExtensionCheck, BrowserExtensionUpdate } from "../../interfaces/Browser/BrowserSettingsInterface";
 import { inspectExtensionDir } from "./browserSettings";
 import { compareVersions } from "./browserVersion";
 import {
@@ -120,6 +120,34 @@ export function parseUpdateCheck(xml: string, id: string): string | null {
     return version ? version[1] : null;
 }
 
+/**
+ * Версия, которую сервер считает последней: при ответе «обновлять нечего» это установленная.
+ * null — ответ не об этом расширении или не разобрать.
+ */
+export function latestOnServer(xml: string, id: string, installed: string): string | null {
+    const app = new RegExp(`<app\\b[^>]*\\bappid="${id}"[^>]*>([\\s\\S]*?)</app>`).exec(xml);
+    const check = app && /<updatecheck\b[^>]*>/.exec(app[1]);
+    if (check && /\sstatus="noupdate"/.test(check[0])) return installed;
+    return parseUpdateCheck(xml, id);
+}
+
+/** Итог последней проверки каждого расширения; живёт до перезапуска SDA. latest: null — не удалось. */
+const lastChecks = new Map<string, { at: number; latest: string | null }>();
+
+/** Для страницы Browser: последняя ли версия стоит, по последней проверке. null — ещё не проверяли. */
+export function checkStatus(root: string, id: string): BrowserExtensionCheck | null {
+    const record = lastChecks.get(id);
+    if (!record) return null;
+    const installed = versionOf(path.join(root, id));
+    if (!record.latest || !installed) return { state: "failed", checkedAt: record.at };
+    if (compareVersions(record.latest, installed) > 0) return { state: "outdated", latest: record.latest, checkedAt: record.at };
+    return { state: "latest", checkedAt: record.at };
+}
+
+export function forgetChecks() {
+    lastChecks.clear();
+}
+
 const holdFile = (root: string, id: string) => path.join(root, `.hold-${id}.json`);
 
 function heldVersion(root: string, id: string): string | null {
@@ -164,8 +192,15 @@ async function updateOne(id: string, deps: WebStoreInstallDeps, isEnabled: () =>
     const dir = path.join(deps.root, id);
     const installed = versionOf(dir);
     if (!installed) return false;
-    const reply = await deps.download(updateCheckUrl(id, installed, deps.chromeVersion));
-    const latest = parseUpdateCheck(reply.toString("utf8"), id);
+    let xml: string;
+    try {
+        xml = (await deps.download(updateCheckUrl(id, installed, deps.chromeVersion))).toString("utf8");
+    } catch (err) {
+        lastChecks.set(id, { at: Date.now(), latest: null });
+        throw err;
+    }
+    lastChecks.set(id, { at: Date.now(), latest: latestOnServer(xml, id, installed) });
+    const latest = parseUpdateCheck(xml, id);
     if (!latest || compareVersions(latest, installed) <= 0) return false;
     if (latest === versionOf(readyExtensionDir(deps.root, id)) || latest === heldVersion(deps.root, id)) return false;
 

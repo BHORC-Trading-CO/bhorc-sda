@@ -635,7 +635,15 @@
       "bundled": "Installed with SDA",
       "autoUpdate": {
         "label": "Update extensions automatically",
-        "hint": "For extensions added from a Chrome Web Store link. SDA checks for new versions every 4 hours and uses them once all account browsers are closed. Off: update by installing the link again."
+        "hint": "For extensions added from a Chrome Web Store link. SDA checks for new versions every 4 hours and uses them once all account browsers are closed. Off: SDA checks only when you press Check for updates."
+      },
+      "check": {
+        "button": "Check for updates",
+        "checking": "Checking…",
+        "checkedAt": "Last checked: {{time}}",
+        "latest": "Latest version",
+        "outdated": "Version {{version}} is available but is not downloaded yet. Press Check for updates.",
+        "failed": "Could not check for a new version. Check your connection and try again."
       },
       "update": {
         "ready": "Version {{version}} is downloaded. It will be used once all account browsers are closed.",

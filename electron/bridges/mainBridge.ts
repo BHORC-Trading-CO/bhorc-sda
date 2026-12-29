@@ -21,7 +21,7 @@ import CompiledGroupInterface from '../interfaces/Group/CompiledGroupInterface';
 import TableOptions from '../interfaces/TableOptions/TableOptions';
 import WindowsChannels from '../interfaces/IpcChannels/WindowsChannels';
 import BrowserChannels from '../interfaces/IpcChannels/BrowserChannels';
-import BrowserSettingsInterface, { BrowserInstallResult, BrowserSettingsError, BrowserSettingsView } from '../interfaces/Browser/BrowserSettingsInterface';
+import BrowserSettingsInterface, { BrowserCheckUpdatesResult, BrowserInstallResult, BrowserSettingsError, BrowserSettingsView } from '../interfaces/Browser/BrowserSettingsInterface';
 import UpdateChannels from '../interfaces/IpcChannels/UpdateChannels';
 import type { UpdateView } from '../interfaces/UpdateView';
 import AppSettingsChannels from '../interfaces/IpcChannels/AppSettingsChannels';
@@ -285,6 +285,14 @@ const browser = {
   /** Установка из Chrome Web Store закончилась (успешно или с ошибкой в onError) */
   onInstallDone: (listener: (event: IpcRendererEvent, result: BrowserInstallResult) => void) => {
     ipcRenderer.on(BrowserChannels.BROWSER_INSTALL_EXTENSION, listener);
+  },
+  /** Проверить сейчас обновления расширений из Chrome Web Store */
+  checkExtensionUpdates: () => {
+    ipcRenderer.send(BrowserChannels.BROWSER_CHECK_UPDATES);
+  },
+  /** Проверка обновлений расширений закончилась; итог по каждому расширению приходит в onGet */
+  onCheckUpdatesDone: (listener: (event: IpcRendererEvent, result: BrowserCheckUpdatesResult) => void) => {
+    ipcRenderer.on(BrowserChannels.BROWSER_CHECK_UPDATES, listener);
   },
   /** Отказ сохранения или выбора папки: блок страницы и текст, уже переведённый */
   onError: (listener: (event: IpcRendererEvent, error: BrowserSettingsError) => void) => {
