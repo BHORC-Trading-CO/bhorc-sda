@@ -303,7 +303,13 @@ const WebStoreInstallForm = observer(() => {
 
 /** Автообновление расширений из Chrome Web Store; без них переключатель всё равно виден — он для всех. */
 const AutoUpdateOption = observer(() => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { extensions, isCheckingUpdates } = store.browserSettings;
+  const hasStoreExtensions = extensions.some((extension) => extension.storeUrl);
+  // Проверяются все разом; после установки одного расширения время у него своё — берём самое раннее.
+  const checkedAt = extensions.reduce<number | null>(
+    (earliest, { check }) => (check && (earliest === null || check.checkedAt < earliest) ? check.checkedAt : earliest), null
+  );
   return (
     <div className="browser-option browser-option--top" data-testid="browser-auto-update-extensions">
       <Switch
@@ -314,7 +320,26 @@ const AutoUpdateOption = observer(() => {
       <div className="browser-option__text">
         <span className="browser-option__label">{t("browser.extensions.autoUpdate.label")}</span>
         <p className="browser-option__hint">{t("browser.extensions.autoUpdate.hint")}</p>
+        {hasStoreExtensions && checkedAt !== null ? (
+          <p className="browser-option__hint" data-testid="browser-extensions-checked-at">
+            {t("browser.extensions.check.checkedAt", {
+              time: new Date(checkedAt).toLocaleString(i18n.language, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+            })}
+          </p>
+        ) : null}
       </div>
+      {hasStoreExtensions ? (
+        <button
+          type="button"
+          className="browser-button browser-option__action"
+          disabled={isCheckingUpdates}
+          data-testid="browser-check-extension-updates"
+          onClick={() => store.browserSettings.checkExtensionUpdates()}
+        >
+          <Icon name="refresh" size={14} motion="pop" />
+          {isCheckingUpdates ? t("browser.extensions.check.checking") : t("browser.extensions.check.button")}
+        </button>
+      ) : null}
     </div>
   );
 });
@@ -385,6 +410,12 @@ const ExtensionsCard = observer(() => {
                 <div className="browser-extension__title">
                   <span className="browser-extension__name" title={extension.name}>{extension.name}</span>
                   {extension.version ? <span className="browser-extension__version">{extension.version}</span> : null}
+                  {extension.check?.state === "latest" && !extension.update ? (
+                    <span className="browser-extension__latest" data-testid="browser-extension-latest">
+                      <Icon name="check" size={11} />
+                      {t("browser.extensions.check.latest")}
+                    </span>
+                  ) : null}
                   {extension.bundled ? (
                     <span className="browser-extension__bundled" data-testid="browser-extension-bundled">{t("browser.extensions.bundled")}</span>
                   ) : null}
@@ -412,6 +443,10 @@ const ExtensionsCard = observer(() => {
                 {extension.update ? (
                   <div className="browser-extension__status">
                     {t(`browser.extensions.update.${extension.update.state}`, { version: extension.update.version })}
+                  </div>
+                ) : extension.check && extension.check.state !== "latest" ? (
+                  <div className="browser-extension__status" data-testid="browser-extension-check">
+                    {t(`browser.extensions.check.${extension.check.state}`, { version: extension.check.latest })}
                   </div>
                 ) : null}
               </div>

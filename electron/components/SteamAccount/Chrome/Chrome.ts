@@ -32,7 +32,7 @@ import { noteBrowserVersion } from "../../Browser/browserVersion";
 import { holdStoreExtensions } from "../../Browser/extensionUpdates";
 import { WEBSTORE_DIR_NAME } from "../../Browser/webStoreExtension";
 import {
-  hasStoreActions, planStoreExtensions, readProfileExtensions,
+  dropStaleExtensionRecords, hasStoreActions, planStoreExtensions, readProfileExtensions,
   StoreExtensionActions, syncStoreExtensions, wantedStoreExtensions,
 } from "../../Browser/storeExtensionSync";
 import { EXTENSION_TAB_CLOSE_DELAY_MS, EXTENSION_TABS_WINDOW_MS, isExtensionOpenedTab } from "../../Browser/extensionTabs";
@@ -543,6 +543,12 @@ export default class Chrome {
         const wantedStore = wantedStoreExtensions(
           BrowserSettingsStorage.Get().extensions, BrowserSettingsStorage.GetRemovedStoreExtensions(), this.storeExtensionsRoot()
         );
+        // Запись, оставшаяся от копии из магазина, при перезагрузке расширения показывала бы его
+        // старую версию. Профиль уже подготовлен и браузер ещё не запущен; отменённый запуск не пишет.
+        if (wantedStore.on.length) {
+          await dropStaleExtensionRecords(this.profileDir, wantedStore.on, () => this.startAttempt === attempt && !attempt.reason);
+          assertCurrent();
+        }
         // Расширений из магазина нет и не было — файлы профиля не читаем.
         const storeActions = planStoreExtensions(
           wantedStore,

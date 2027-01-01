@@ -29,6 +29,17 @@ export interface BrowserExtensionUpdate {
     state: "ready" | "access";
 }
 
+/**
+ * Что сказал сервер обновлений при последней проверке (с запуска SDA): latest — новее установленной
+ * версии нет; outdated — есть версия latest; failed — проверить не удалось.
+ */
+export interface BrowserExtensionCheck {
+    state: "latest" | "outdated" | "failed";
+    latest?: string;
+    /** Когда проверяли, мс с 1970 года. */
+    checkedAt: number;
+}
+
 /** Расширение для страницы Browser: к сохранённому добавлены имя и версия из manifest.json. */
 export interface BrowserExtensionView extends BrowserExtensionSetting {
     name: string;
@@ -39,6 +50,8 @@ export interface BrowserExtensionView extends BrowserExtensionSetting {
     /** Страница в Chrome Web Store — у расширений, добавленных ссылкой; у папок с диска поля нет. */
     storeUrl?: string;
     update?: BrowserExtensionUpdate;
+    /** У расширений из магазина, когда их версию уже проверяли. */
+    check?: BrowserExtensionCheck;
     /** Расширение поставила сама SDA при первом запуске, а не пользователь. */
     bundled?: boolean;
 }
@@ -54,6 +67,11 @@ export interface BrowserSettingsError {
 
 /** SDA-29: установка из Chrome Web Store закончилась; ok — расширение в списке. */
 export interface BrowserInstallResult {
+    ok: boolean;
+}
+
+/** Проверка обновлений расширений по кнопке закончилась; состояние — BROWSER_SETTINGS_GET. */
+export interface BrowserCheckUpdatesResult {
     ok: boolean;
 }
 

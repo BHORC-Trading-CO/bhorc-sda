@@ -24,6 +24,8 @@ class BrowserSettingsStore {
     isPicking: boolean;
     /** SDA-29: идёт установка из Chrome Web Store. */
     isInstalling: boolean;
+    /** Идёт проверка обновлений расширений по кнопке. */
+    isCheckingUpdates: boolean;
 
     constructor(root: Store) {
         this.root = root;
@@ -35,12 +37,14 @@ class BrowserSettingsStore {
         this.error = null;
         this.isPicking = false;
         this.isInstalling = false;
+        this.isCheckingUpdates = false;
 
         makeAutoObservable(this, { root: false });
 
         window.Main.browser.onGet((event, settings) => this.apply(settings));
         window.Main.browser.onError((event, error) => this.setError(error));
         window.Main.browser.onInstallDone(() => this.setInstalling(false));
+        window.Main.browser.onCheckUpdatesDone(() => this.setCheckingUpdates(false));
         this.load();
     }
 
@@ -132,6 +136,18 @@ class BrowserSettingsStore {
 
     setInstalling(isInstalling: boolean) {
         this.isInstalling = isInstalling;
+    }
+
+    /** Версии проверяет и новые качает main; итог по каждому расширению приходит в списке. */
+    checkExtensionUpdates() {
+        if (this.isCheckingUpdates) return;
+        this.error = null;
+        this.isCheckingUpdates = true;
+        window.Main.browser.checkExtensionUpdates();
+    }
+
+    setCheckingUpdates(isCheckingUpdates: boolean) {
+        this.isCheckingUpdates = isCheckingUpdates;
     }
 
     errorFor(section: BrowserSettingsSection) {

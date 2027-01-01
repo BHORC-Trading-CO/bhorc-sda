@@ -167,3 +167,42 @@ describe("автообновление выключено", () => {
         expect(pendingUpdate(root, ID)).toBeNull();
     });
 });
+
+describe("последняя ли версия стоит — для страницы Browser", () => {
+    const { checkStatus, forgetChecks, latestOnServer } = require("../extensionUpdates");
+    beforeEach(() => forgetChecks());
+
+    it("ответ сервера: «обновлять нечего» — последняя та, что стоит; мусор — null", () => {
+        expect(latestOnServer(reply(null), ID, "1.9")).toBe("1.9");
+        expect(latestOnServer(reply("2.0"), ID, "1.9")).toBe("2.0");
+        expect(latestOnServer(reply(null, "b".repeat(32)), ID, "1.9")).toBeNull();
+        expect(latestOnServer("<html>", ID, "1.9")).toBeNull();
+    });
+    it("не проверяли — ничего; новой версии нет или она встала — latest", async () => {
+        const { root } = setup({});
+        expect(checkStatus(root, ID)).toBeNull();
+        await updateStoreExtensions([ID], server(root, null));
+        expect(checkStatus(root, ID)).toEqual({ state: "latest", checkedAt: expect.any(Number) });
+        await updateStoreExtensions([ID], server(root, "2.0"));
+        expect(checkStatus(root, ID)).toEqual({ state: "latest", checkedAt: expect.any(Number) });
+    });
+    it("новая версия ждёт закрытия браузеров или согласия — outdated с её номером", async () => {
+        const { root } = setup({});
+        const release = holdStoreExtensions(root);
+        await updateStoreExtensions([ID], server(root, "2.0"));
+        expect(checkStatus(root, ID)).toMatchObject({ state: "outdated", latest: "2.0" });
+        release();
+        applyIfIdle(root);
+        expect(checkStatus(root, ID)).toMatchObject({ state: "latest" });
+    });
+    it("сервер недоступен или ответил не о том — failed", async () => {
+        const { root } = setup({});
+        const deps = server(root, "2.0");
+        deps.download.mockRejectedValueOnce(new Error("offline"));
+        await updateStoreExtensions([ID], deps);
+        expect(checkStatus(root, ID)).toMatchObject({ state: "failed" });
+        deps.download.mockResolvedValueOnce(Buffer.from("<html>"));
+        await updateStoreExtensions([ID], deps);
+        expect(checkStatus(root, ID)).toMatchObject({ state: "failed" });
+    });
+});
