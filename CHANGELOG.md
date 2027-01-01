@@ -3,7 +3,7 @@
 All notable changes to BHORC SDA. Versions follow the installers published on
 [GitHub Releases](https://github.com/BHORC-Trading-CO/bhorc-sda/releases).
 
-## Unreleased
+## 1.3.3 (2027-01-02)
 
 ### Added
 - Browser page: each extension added from a Chrome Web Store link shows **Latest version** once SDA has checked it, and the time of the last check is shown under the automatic updates switch. The new **Check for updates** button checks and downloads new versions right away, also when automatic updates are off. As before, a new version is used once no account browser is running.
